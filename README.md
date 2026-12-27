@@ -1,8 +1,6 @@
 # Codex Quota Meter · Codex 额度条
 
-[下载 Windows x64 版 v0.3.0](https://github.com/Cotorage/codex-quota-meter/releases/tag/v0.3.0) · [English](docs/README.en.md) · [报告问题](https://github.com/Cotorage/codex-quota-meter/issues)
-
-> 本地试用版 v0.3.1-preview.1 每分钟刷新一次。已发布的 v0.3.0 每 5 分钟刷新一次。
+[下载 Windows x64 版 v0.3.1](https://github.com/Cotorage/codex-quota-meter/releases/tag/v0.3.1) · [English](docs/README.en.md) · [报告问题](https://github.com/Cotorage/codex-quota-meter/issues)
 
 在桌宠下方或 Windows 系统托盘查看 Codex 的 **5 小时和每周剩余额度**。不开桌宠也可以使用。
 
@@ -18,7 +16,7 @@
 
 需要 Windows x64、.NET Framework 4.8、Codex 桌面端和已登录的 Codex CLI。
 
-1. 在 [v0.3.0 发布页](https://github.com/Cotorage/codex-quota-meter/releases/tag/v0.3.0) 下载 `CodexQuotaMeter-v0.3.0-win-x64.zip` 和 `SHA256SUMS.txt`。程序未签名，可在 PowerShell 中运行 `Get-FileHash .\CodexQuotaMeter-v0.3.0-win-x64.zip`，与公布的 SHA-256 核对。
+1. 在 [v0.3.1 发布页](https://github.com/Cotorage/codex-quota-meter/releases/tag/v0.3.1) 下载 `CodexQuotaMeter-v0.3.1-win-x64.zip` 和 `SHA256SUMS.txt`。程序未签名，可在 PowerShell 中运行 `Get-FileHash .\CodexQuotaMeter-v0.3.1-win-x64.zip`，与公布的 SHA-256 核对。
 2. 将压缩包完整解压到一个固定目录，打开 Codex 桌面端。
 3. 双击 `CodexQuotaMeter.exe`。悬停在额度条或托盘图标上可查看余量和重置时间。
 
@@ -76,6 +74,6 @@ Windows 可能分别排列这两个图标，或将其中一个收进任务栏右
 
 ## 许可证
 
-Copyright © 2026 Cotorage. 本项目按 [GNU GPL 第 3 版](LICENSE)（`GPL-3.0-only`）发布，不提供担保。[v0.3.0 对应源码](https://github.com/Cotorage/codex-quota-meter/tree/v0.3.0)。
+Copyright © 2026 Cotorage. 本项目按 [GNU GPL 第 3 版](LICENSE)（`GPL-3.0-only`）发布，不提供担保。[v0.3.1 对应源码](https://github.com/Cotorage/codex-quota-meter/tree/v0.3.1)。
 
 这是独立社区项目，与 OpenAI 无隶属关系。发行包不包含 Codex 客户端、CLI 或桌宠素材。

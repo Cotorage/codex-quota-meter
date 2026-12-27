@@ -16,7 +16,7 @@ using System.Windows.Forms;
 [assembly: System.Reflection.AssemblyProduct("Codex Quota Meter")]
 [assembly: System.Reflection.AssemblyVersion("0.3.1.0")]
 [assembly: System.Reflection.AssemblyFileVersion("0.3.1.0")]
-[assembly: System.Reflection.AssemblyInformationalVersion("0.3.1-preview.1")]
+[assembly: System.Reflection.AssemblyInformationalVersion("0.3.1")]
 [assembly: System.Reflection.AssemblyCopyright("Copyright (C) 2026 Cotorage · GPL-3.0-only")]
 
 internal static class Program
