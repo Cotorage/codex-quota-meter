@@ -4,7 +4,7 @@
 
 See how much Codex quota you have left under your desktop pet or in the Windows notification area. The meter exits when the desktop app’s main process ends.
 
-> This guide describes v0.2.0-preview.1. The published v0.1.0 release supports pet mode only.
+> This guide describes v0.2.0-preview.2. The published v0.1.0 release supports pet mode only.
 
 ![Light and dark themes showing weekly quota, both limits, and low balances](preview.png)
 
@@ -20,13 +20,13 @@ You’ll need 64-bit Windows, .NET Framework 4.8, the packaged Codex desktop app
 
 Right-click the bar or tray icon and open **显示模式**. Your choice is saved.
 
-- **智能模式** (Smart, default) follows your pet. If the pet is hidden or disabled, the tray icon appears within about a second. The bar takes over when the pet returns.
-- **托盘模式** (Tray) stops pet tracking. The number shows the lower remaining percentage, or the only one available. Click for details and controls.
+- **智能模式** (Smart, default) follows your pet. If the pet is hidden or disabled, the tray numbers appear within about a second. The bar takes over when the pet returns.
+- **托盘模式** (Tray) always shows remaining quota in the notification area and stops tracking the pet.
 - **桌宠模式** (Pet) hides the bar and pauses new queries when the pet is hidden.
 
-Check the taskbar overflow **∧** for hidden icons. Running the program again opens the menu.
+The tray shows **remaining** percentages. Blue underlines the five-hour balance and teal underlines the weekly balance. Click either number for details and reset times. Click again or press Esc to dismiss. The numbers adapt to the taskbar theme. The details panel uses the meter theme.
 
-The meter shows **remaining** percentages for the five-hour and weekly limits. If Codex reports only one limit, you’ll see one bar. Balances turn amber at 20% and red at 10%.
+If Codex reports only one limit, you’ll see one number or bar. Balances turn amber at 20% and red at 10%. Windows can reorder or hide the two icons separately. Drag hidden icons out of the taskbar overflow **∧** to keep them visible. Running the program again opens the menu.
 
 The right-click menu is in Chinese. Choose **刷新额度** to refresh or **退出额度条** to quit. Under **主题**, you can match Codex or Windows, or select a fixed light or dark theme. If the pet is hidden, run `ExitMeter.cmd` to quit.
 
@@ -54,6 +54,6 @@ Close the meter, then run these commands from the repository root in Windows Pow
 .\tests\BuildTests.ps1
 ```
 
-The offline tests cover quota parsing, movement, rendering, themes, display modes and process lifetime. Add `-TraySession` to the test command to briefly display a test bar and tray icon on an interactive Windows desktop.
+The offline tests cover quota parsing, movement, rendering, themes, display modes and process lifetime. Add `-TraySession` to the test command to briefly display a test bar, tray icons and details panel on an interactive Windows desktop.
 
 Independent project. Licensed under [GPL-3.0-only](../LICENSE).

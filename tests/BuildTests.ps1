@@ -6,7 +6,7 @@ try {
     $refs = @('System.dll','System.Drawing.dll','System.Windows.Forms.dll','System.Web.Extensions.dll','WPF\WindowsBase.dll','WPF\UIAutomationClient.dll','WPF\UIAutomationTypes.dll')
     $options = @($refs | ForEach-Object { '/reference:' + (Join-Path $fw $_) })
     $options += @('/nologo','/platform:x64','/optimize+','/codepage:65001','/langversion:5')
-    $sources = @('.\CodexQuotaMeter.cs','.\MeterTheme.cs','.\MeterDisplay.cs','.\TrayMeter.cs','.\TrayBadge.cs','.\DesktopHost.cs','.\PetTracker.cs','.\DragMotion.cs','.\QuotaReader.cs')
+    $sources = @('.\CodexQuotaMeter.cs','.\LayeredForm.cs','.\MeterTheme.cs','.\MeterDisplay.cs','.\TrayMeter.cs','.\TrayBadge.cs','.\TrayDetails.cs','.\DesktopHost.cs','.\PetTracker.cs','.\DragMotion.cs','.\QuotaReader.cs')
     $compiler=Join-Path $fw 'csc.exe'
     & $compiler @options /target:winexe /out:tests\PetFixture.exe tests\Fixture.cs
     if ($LASTEXITCODE) {throw 'fixture compilation failed'}

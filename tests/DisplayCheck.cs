@@ -51,17 +51,14 @@ internal static class DisplayCheck
                 ShortReset = new DateTime(2030, 5, 2, 8, 7, 0),
                 WeekReset = new DateTime(2030, 12, 30, 23, 59, 0)
             };
-            Check(TrayMeter.Number(null) == null && TrayMeter.Number(new QuotaSnapshot()) == null, "No quota");
-            Check(TrayMeter.Number(new QuotaSnapshot { ShortRemaining = 100 }) == 100, "Only five hours");
-            Check(TrayMeter.Number(new QuotaSnapshot { WeekRemaining = 0 }) == 0, "Only weekly, exhausted");
-            Check(TrayMeter.Number(data) == 46, "Weekly lower");
+            Check(Hint(new QuotaSnapshot {ShortRemaining=100},false).StartsWith("5h 100%"),"Only five hours");
+            Check(TrayMeter.Hint(new QuotaSnapshot {WeekRemaining=0},false,true).StartsWith("每周 0%"),"Weekly exhausted");
             string fresh = Hint(data, false);
             Check(fresh.Contains("72") && fresh.Contains("46") && fresh.Contains("5/2 08:07")
                 && fresh.Contains("12/30 23:59"), "Both percentages and reset times");
             Check(Hint(data, true) != fresh, "Stale reading");
             Check(Hint(null, false) != Hint(null, true), "Loading versus read failure");
-            data.ShortRemaining = 3;
-            Check(TrayMeter.Number(data) == 3, "Five-hour lower");
+            Check(fresh.StartsWith("5h") && TrayMeter.Hint(data,false,true).StartsWith("每周"),"Hovered quota first");
             data.ShortRemaining = data.WeekRemaining = 100;
             data.ShortReset = data.WeekReset;
             Check(Hint(data,false).Contains("100%") && Hint(data,true).Contains("重置"), "Longest hint");

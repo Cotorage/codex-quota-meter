@@ -28,6 +28,45 @@ static class RenderTest
             new Sample(100, null)
         });
         SaveSheet(@"tests\frost-preview.png", new[] { 192 }, new[] { weekly, dual, warning });
+        CheckPanel();
+    }
+
+    private static void CheckPanel()
+    {
+        var demo = new QuotaSnapshot {
+            ShortRemaining=72, WeekRemaining=46, Updated=DateTime.Today.AddHours(18).AddMinutes(34),
+            ShortReset=DateTime.Today.AddHours(21).AddMinutes(40), WeekReset=new DateTime(2030,1,3,16,2,0)
+        };
+        using(var sheet=new Bitmap(600,206))
+        using(var g=Graphics.FromImage(sheet)){
+            for(int i=0;i<2;i++) {
+                bool dark=i==1;
+                using(var bg=new SolidBrush(dark?Color.FromArgb(48,51,54):Color.FromArgb(233,235,237)))
+                using(var strip=new SolidBrush(dark?Color.FromArgb(37,37,38):Color.FromArgb(246,246,246)))
+                using(var details=TrayDetails.Draw(demo,96,false,dark))
+                using(var a=TrayBadge.Draw(16,72,false,dark,false))
+                using(var b=TrayBadge.Draw(16,46,false,dark,true)) {
+                    g.FillRectangle(bg,i*300,0,300,206);
+                    g.FillRectangle(strip,i*300,164,300,42);
+                    g.DrawImageUnscaled(details,i*300+10,6);
+                    g.DrawImageUnscaled(a,i*300+129,177);
+                    g.DrawImageUnscaled(b,i*300+155,177);
+                }
+            }
+            sheet.Save(@"tests\tray-pair.png", ImageFormat.Png);
+        }
+        var work=new Rectangle(-1920,0,1920,1040);
+        foreach(int dpi in new[]{96,120,144,192})
+        foreach(var sample in new[]{new Sample(100,100),new Sample(0,null),new Sample(null,46,true),
+                                    new Sample(null,null,true),new Sample(null,null)})
+        using(var panel=TrayDetails.Draw(sample.Data,dpi,sample.Stale,false)) {
+            if(panel.GetPixel(0,0).A!=0 || panel.GetPixel(panel.Width/2,panel.Height/2).A!=255)
+                throw new InvalidOperationException("Panel opacity mismatch");
+            foreach(var point in new[]{new Point(-1910,5),new Point(-2,1070),new Point(-500,500)}) {
+                var pos=TrayDetails.Place(point,work,panel.Size,dpi);
+                if(!work.Contains(new Rectangle(pos,panel.Size))) throw new InvalidOperationException("Panel off monitor");
+            }
+        }
     }
 
     private static void CheckNeutralSurface(Bitmap bar, int dpi, bool dark)

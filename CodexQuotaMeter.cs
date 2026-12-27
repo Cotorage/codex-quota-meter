@@ -16,7 +16,7 @@ using System.Windows.Forms;
 [assembly: System.Reflection.AssemblyProduct("Codex Quota Meter")]
 [assembly: System.Reflection.AssemblyVersion("0.2.0.0")]
 [assembly: System.Reflection.AssemblyFileVersion("0.2.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersion("0.2.0-preview.1")]
+[assembly: System.Reflection.AssemblyInformationalVersion("0.2.0-preview.2")]
 [assembly: System.Reflection.AssemblyCopyright("Copyright (C) 2026 Cotorage · GPL-3.0-only")]
 
 internal static class Program
@@ -107,7 +107,7 @@ internal static class Program
     }
 }
 
-internal sealed class MeterForm:Form
+internal sealed class MeterForm:LayeredForm
 {
     PetTracker tracker;
     readonly IPetPointer input;
@@ -140,28 +140,15 @@ internal sealed class MeterForm:Form
     [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr h,IntPtr insert,int x,int y,int cx,int cy,uint flags);
     [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr hwnd);
     [DllImport("user32.dll")] static extern IntPtr WindowFromPoint(Point pt);
-    [DllImport("user32.dll")] static extern IntPtr GetDC(IntPtr h);
-    [DllImport("user32.dll")] static extern int ReleaseDC(IntPtr h,IntPtr dc);
-    [DllImport("gdi32.dll")] static extern IntPtr CreateCompatibleDC(IntPtr h);
-    [DllImport("gdi32.dll")] static extern IntPtr SelectObject(IntPtr h, IntPtr obj);
-    [DllImport("gdi32.dll")] static extern bool DeleteObject(IntPtr obj);
-    [DllImport("gdi32.dll")] static extern bool DeleteDC(IntPtr dc);
-    [StructLayout(LayoutKind.Sequential,Pack=1)]
-    struct Blend { public byte op,flags,alpha,format; }
-    [DllImport("user32.dll",SetLastError=true)]
-    static extern bool UpdateLayeredWindow(IntPtr h,IntPtr dest,ref Point pos,ref Size size,IntPtr src,ref Point zero,int key,ref Blend blend,int flags);
     protected override bool ShowWithoutActivation { get { return true; } }
     protected override CreateParams CreateParams {
-        get { var p=base.CreateParams; p.ExStyle|=0x08080080; return p; } // no activate, layered, tool window
+        get { var p=base.CreateParams; p.ExStyle|=0x08000000; return p; } // no activate
     }
     internal MeterForm(bool fixture,EventWaitHandle quit,IPetPointer input=null,WaitHandle desktop=null,
                        MeterTheme theme=null,MeterDisplay display=null,Func<QuotaSnapshot> readQuota=null)
     {
         this.fixture=fixture; this.quit=quit; this.desktop=desktop;
-        Text="Codex 额度条"; FormBorderStyle=FormBorderStyle.None;
-        ShowInTaskbar=false; StartPosition=FormStartPosition.Manual;
-        AutoScaleMode=AutoScaleMode.None; TopMost=true;
-        Location=new Point(-3000,-3000); Size=new Size(120,34);
+        Text="Codex 额度条";
         this.theme=fixture?null:(theme ?? MeterTheme.ForCurrentUser());
         this.input=input;
         this.readQuota=readQuota;
@@ -324,7 +311,10 @@ internal sealed class MeterForm:Form
         }
         bool active=display==null ? hasPet : display.NeedsQuota(hasPet);
         if(!active) return;
-        if((redraw || timing>=nextThemeCheck) && UpdateTheme()) redraw=true;
+        if(redraw || timing>=nextThemeCheck) {
+            if(UpdateTheme()) redraw=true;
+            if(wantTray && TrayVisible && tray.TaskbarChanged()) redraw=true;
+        }
         var now=DateTime.Now;
         bool past=data!=null && (data.ShortReset<=now || data.WeekReset<=now);
         if(!expired && past) {expired=true; retry=now; redraw=true;}
@@ -416,19 +406,7 @@ internal sealed class MeterForm:Form
     {
         if(anchor.IsEmpty || closing)return;
         tip.SetToolTip(this,TipText());
-        using(var bmp=DrawBar(data,dpi,dark,failed||expired))
-        {
-            Size sz=bmp.Size;
-            var pos=Position(sz);
-            var zero=new Point();
-            var blend=new Blend{alpha=255,format=1};
-            var dc=GetDC(IntPtr.Zero);var src=CreateCompatibleDC(dc);
-            var hb=bmp.GetHbitmap(Color.FromArgb(0));var old=SelectObject(src,hb);
-            try {
-                if(!UpdateLayeredWindow(Handle,dc,ref pos,ref sz,src,ref zero,0,ref blend,2))
-                    Program.Log("layer error "+Marshal.GetLastWin32Error());
-            } finally { SelectObject(src,old); DeleteObject(hb); DeleteDC(src); ReleaseDC(IntPtr.Zero,dc); }
-        }
+        using(var bmp=DrawBar(data,dpi,dark,failed||expired)) Present(bmp,Position(bmp.Size));
     }
     // Keep the opaque toolbar face and its soft shadow inside one cached layer.
     // Moving the window still requires only SetWindowPos.
@@ -446,21 +424,6 @@ internal sealed class MeterForm:Form
         }
         base.WndProc(ref m);
     }
-    static GraphicsPath RoundBox(float x,float y,float w,float h,float r)
-    {
-        float d=Math.Min(2*r,Math.Min(w,h));
-        var p=new GraphicsPath();
-        p.AddArc(x,y,d,d,180,90);p.AddArc(x+w-d,y,d,d,270,90);
-        p.AddArc(x+w-d,y+h-d,d,d,0,90);p.AddArc(x,y+h-d,d,d,90,90);
-        p.CloseFigure();
-        return p;
-    }
-    static void Pill(Graphics g,Color c,float x,float y,float w,float h,float r)
-    {
-        if(w<=0)return;
-        using(var path=RoundBox(x,y,w,h,r))
-        using(var brush=new SolidBrush(c))g.FillPath(brush,path);
-    }
     static void Surface(Graphics g,float width,float height,float s,bool dark)
     {
         float r=15*s;
@@ -471,17 +434,6 @@ internal sealed class MeterForm:Form
                  width+2*spread,height+2*spread,r+spread);
         }
         Pill(g,dark?Color.FromArgb(33,33,33):Color.White,0,0,width,height,r);
-    }
-    static void Label(Graphics g,string text,Color c,string family,float size,float x,float center,bool right)
-    {
-        using(var font=new Font(family,size,FontStyle.Regular,GraphicsUnit.Pixel))
-        using(var ink=new SolidBrush(c))
-        using(var format=new StringFormat(StringFormat.GenericTypographic)){
-            format.FormatFlags|=StringFormatFlags.NoWrap | StringFormatFlags.NoClip;
-            format.Alignment=right?StringAlignment.Far:StringAlignment.Near;
-            format.LineAlignment=StringAlignment.Center;
-            g.DrawString(text,font,ink,new PointF((float)Math.Round(x),(float)Math.Round(center)),format);
-        }
     }
     static void Rail(Graphics g,float x,float y,float width,float scale,int percent,Color accent,bool dark)
     {

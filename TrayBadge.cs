@@ -12,9 +12,9 @@ internal static class TrayBadge
 
     // FromHandle borrows the HICON. Clone before releasing it so the caller
     // can dispose its own icon independently of both temporary objects.
-    internal static Icon Create(int size, int? percent, bool stale, bool dark)
+    internal static Icon Create(int size, int? percent, bool stale, bool dark, bool weekly)
     {
-        using (var image = Draw(size, percent, stale, dark))
+        using (var image = Draw(size, percent, stale, dark, weekly))
         {
             IntPtr handle = image.GetHicon();
             try
@@ -26,50 +26,56 @@ internal static class TrayBadge
         }
     }
 
-    static Color Surface(int? percent, bool stale, bool dark)
+    internal static Color Accent(bool weekly, bool dark)
+    {
+        if (weekly) return dark ? Color.FromArgb(123, 215, 198) : Color.FromArgb(21, 125, 118);
+        return dark ? Color.FromArgb(158, 178, 255) : Color.FromArgb(63, 101, 210);
+    }
+
+    internal static Color Foreground(int? percent, bool stale, bool dark)
     {
         if (stale || !percent.HasValue)
-            return dark ? Color.FromArgb(190, 198, 210) : Color.FromArgb(84, 96, 113);
+            return dark ? Color.FromArgb(170, 178, 190) : Color.FromArgb(98, 110, 125);
         if (percent <= 10)
             return dark ? Color.FromArgb(255, 149, 137) : Color.FromArgb(182, 57, 42);
         if (percent <= 20)
             return dark ? Color.FromArgb(255, 203, 114) : Color.FromArgb(169, 96, 0);
-        return dark ? Color.FromArgb(158, 175, 255) : Color.FromArgb(64, 94, 214);
+        return dark ? Color.FromArgb(250, 250, 250) : Color.FromArgb(25, 26, 28);
     }
 
-    internal static Bitmap Draw(int size, int? percent, bool stale, bool dark)
+    internal static Bitmap Draw(int size, int? percent, bool stale, bool dark, bool weekly)
     {
         var image = new Bitmap(size, size, PixelFormat.Format32bppArgb);
         try
         {
             using (var g = Graphics.FromImage(image))
-            using (var background = new SolidBrush(Surface(percent, stale, dark)))
-            using (var ink = new SolidBrush(dark ? Color.FromArgb(19, 27, 42) : Color.White))
-            using (var body = new GraphicsPath())
+            using (var ink = new SolidBrush(Foreground(percent, stale, dark)))
+            using (var line = new Pen(Accent(weekly, dark), 2))
             {
                 g.SmoothingMode = SmoothingMode.AntiAlias;
                 g.PixelOffsetMode = PixelOffsetMode.Half;
                 g.ScaleTransform(size / 16f, size / 16f);
-                body.AddArc(0, 0, 8, 8, 180, 90);
-                body.AddArc(8, 0, 8, 8, 270, 90);
-                body.AddArc(8, 8, 8, 8, 0, 90);
-                body.AddArc(0, 8, 8, 8, 90, 90);
-                body.CloseFigure();
-                g.FillPath(background, body);
+
+                // Color identifies the window even when the number is a warning.
+                // Reserve the last few pixels of a stale reading for the amber dot.
+                bool marked = stale && percent.HasValue;
+                line.StartCap = line.EndCap = LineCap.Round;
+                g.DrawLine(line, 2, 14, marked ? 10 : 14, 14);
+                if (marked)
+                {
+                    using (var dot = new SolidBrush(dark ? Color.FromArgb(255, 203, 114)
+                                                         : Color.FromArgb(184, 104, 0)))
+                        g.FillEllipse(dot, 12, 12.5f, 3, 3);
+                }
                 if (percent.HasValue)
                 {
                     int value = Math.Max(0, Math.Min(100, percent.Value));
-                    Numerals(g, ink, value.ToString(CultureInfo.InvariantCulture), stale);
-                    if (stale)
-                    {
-                        using (var dot = new SolidBrush(Color.FromArgb(226, 152, 43)))
-                            g.FillEllipse(dot, 6.5f, 0.5f, 3, 3);
-                    }
+                    Numerals(g, ink, value.ToString(CultureInfo.InvariantCulture));
                 }
                 else if (stale)
-                    g.FillRectangle(ink, 4, 7, 8, 2);
+                    g.FillRectangle(ink, 4, 5, 8, 2);
                 else
-                    for (int x = 3; x <= 11; x += 4) g.FillEllipse(ink, x, 7, 2, 2);
+                    for (int x = 3; x <= 11; x += 4) g.FillEllipse(ink, x, 5, 2, 2);
             }
             return image;
         }
@@ -77,19 +83,19 @@ internal static class TrayBadge
     }
 
     // Fit the actual glyph outlines, excluding font padding and baseline
-    // space. At 100 the three digits must share only 14 logical pixels.
-    static void Numerals(Graphics g, Brush ink, string text, bool stale)
+    // space. Give 100 an extra pixel of width so both zeroes stay open.
+    static void Numerals(Graphics g, Brush ink, string text)
     {
         using (var path = new GraphicsPath())
-        using (var family = new FontFamily("Segoe UI"))
+        using (var family = new FontFamily("Segoe UI Semibold"))
         using (var format = StringFormat.GenericTypographic)
         {
-            path.AddString(text, family, (int)FontStyle.Bold, 100, PointF.Empty, format);
+            path.AddString(text, family, (int)FontStyle.Regular, 100, PointF.Empty, format);
             var bounds = path.GetBounds();
             float height = text.Length == 3 ? 9 : 10;
-            float width = Math.Min(14, bounds.Width * height / bounds.Height);
+            float width = Math.Min(text.Length == 3 ? 15 : 14, bounds.Width * height / bounds.Height);
             float left = (16 - width) / 2;
-            float top = (16 - height) / 2 + (stale ? 1 : 0);
+            float top = 11 - height;
             float sx = width / bounds.Width, sy = height / bounds.Height;
             using (var fit = new Matrix(sx, 0, 0, sy, left - bounds.Left * sx, top - bounds.Top * sy))
                 path.Transform(fit);
