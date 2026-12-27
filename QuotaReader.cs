@@ -17,7 +17,7 @@ internal static class QuotaReader
     // One read-only stdio session. No shell, listening port, chat thread or saved credentials.
     private const int DeadlineMs = 12000;
     private const string Initialize =
-        @"{""id"":1,""method"":""initialize"",""params"":{""clientInfo"":{""name"":""codex_quota_meter"",""title"":""Codex Quota Meter"",""version"":""0.2.0-preview.2""}}}";
+        @"{""id"":1,""method"":""initialize"",""params"":{""clientInfo"":{""name"":""codex_quota_meter"",""title"":""Codex Quota Meter"",""version"":""0.2.0""}}}";
     private const string ReadLimits =
         "{\"method\":\"initialized\"}\n{\"id\":2,\"method\":\"account/rateLimits/read\"}";
 

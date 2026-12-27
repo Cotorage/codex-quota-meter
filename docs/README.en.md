@@ -1,20 +1,26 @@
 # Codex Quota Meter
 
-[简体中文](../README.md) · [Download v0.1.0](https://github.com/Cotorage/codex-quota-meter/releases/tag/v0.1.0)
+[简体中文](../README.md) · [Download v0.2.0](https://github.com/Cotorage/codex-quota-meter/releases/tag/v0.2.0)
 
 See how much Codex quota you have left under your desktop pet or in the Windows notification area. The meter exits when the desktop app’s main process ends.
 
-> This guide describes v0.2.0-preview.2. The published v0.1.0 release supports pet mode only.
+**Smart mode** follows your pet by default. Hide the pet and the remaining percentages appear in the taskbar. Click either number to see both balances and reset times.
+
+![Tray icons and details in light and dark themes. Blue marks five hours and teal marks the weekly limit.](tray.png)
 
 ![Light and dark themes showing weekly quota, both limits, and low balances](preview.png)
+
+Both previews use simulated data.
 
 ## Get started
 
 You’ll need 64-bit Windows, .NET Framework 4.8, the packaged Codex desktop app and a signed-in Codex CLI. The meter looks for the bundled `codex.exe` first, then checks `PATH`.
 
-1. Download `CodexQuotaMeter-v0.1.0-win-x64.zip` and `SHA256SUMS.txt` from the release. Compare the result of `Get-FileHash .\CodexQuotaMeter-v0.1.0-win-x64.zip -Algorithm SHA256` with the published checksum.
+1. Download `CodexQuotaMeter-v0.2.0-win-x64.zip` and `SHA256SUMS.txt` from the [v0.2.0 release](https://github.com/Cotorage/codex-quota-meter/releases/tag/v0.2.0). The executable is unsigned. Compare the result of `Get-FileHash .\CodexQuotaMeter-v0.2.0-win-x64.zip` with the published checksum.
 2. Extract the ZIP. Open the Codex desktop app.
 3. Run `CodexQuotaMeter.exe`. Hover over the bar or tray icon for remaining percentages and reset times.
+
+**Upgrading?** Run `ExitMeter.cmd` in the old folder, extract the new ZIP into that folder and start the meter again. Keeping the same path preserves your startup task and theme settings.
 
 ## Display modes
 
@@ -56,4 +62,4 @@ Close the meter, then run these commands from the repository root in Windows Pow
 
 The offline tests cover quota parsing, movement, rendering, themes, display modes and process lifetime. Add `-TraySession` to the test command to briefly display a test bar, tray icons and details panel on an interactive Windows desktop.
 
-Independent project. Licensed under [GPL-3.0-only](../LICENSE).
+Independent project. Licensed under [GPL-3.0-only](../LICENSE). [Source for v0.2.0](https://github.com/Cotorage/codex-quota-meter/tree/v0.2.0).

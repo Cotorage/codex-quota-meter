@@ -1,10 +1,12 @@
 # Codex Quota Meter · Codex 额度条
 
-[下载 Windows x64 版](https://github.com/Cotorage/codex-quota-meter/releases/latest) · [English](docs/README.en.md) · [报告问题](https://github.com/Cotorage/codex-quota-meter/issues)
+[下载 Windows x64 版 v0.2.0](https://github.com/Cotorage/codex-quota-meter/releases/tag/v0.2.0) · [English](docs/README.en.md) · [报告问题](https://github.com/Cotorage/codex-quota-meter/issues)
 
 在桌宠下方或 Windows 系统托盘查看 Codex 的 **5 小时和每周剩余额度**。不开桌宠也可以使用。
 
-> 本文介绍 v0.2.0-preview.2 试用版。已发布的 v0.1.0 仅支持桌宠模式。
+默认使用**智能模式**。桌宠在时，额度条跟随桌宠。隐藏桌宠后，任务栏会显示两组数字。单击任一数字即可查看余量和重置时间。
+
+![托盘与详情面板的浅色和深色示例，蓝线表示 5 小时余量，青绿线表示每周余量](docs/tray.png)
 
 ![额度条的浅色和深色示例，从上到下依次为单项额度、双项额度和低额度提醒](docs/preview.png)
 
@@ -14,9 +16,11 @@
 
 需要 Windows x64、.NET Framework 4.8、Codex 桌面端和已登录的 Codex CLI。界面为简体中文。
 
-1. 在 [Releases](https://github.com/Cotorage/codex-quota-meter/releases/latest) 下载文件名以 `win-x64.zip` 结尾的压缩包和 `SHA256SUMS.txt`。首版程序未签名，可在 PowerShell 中运行 `Get-FileHash .\CodexQuotaMeter-v0.1.0-win-x64.zip`，与公布的 SHA-256 核对。
+1. 在 [v0.2.0 发布页](https://github.com/Cotorage/codex-quota-meter/releases/tag/v0.2.0) 下载 `CodexQuotaMeter-v0.2.0-win-x64.zip` 和 `SHA256SUMS.txt`。程序未签名，可在 PowerShell 中运行 `Get-FileHash .\CodexQuotaMeter-v0.2.0-win-x64.zip`，与公布的 SHA-256 核对。
 2. 将压缩包完整解压到一个固定目录，打开 Codex 桌面端。
 3. 双击 `CodexQuotaMeter.exe`。悬停在额度条或托盘图标上可查看余量和重置时间。
+
+**从旧版升级**时，先双击旧目录中的 `ExitMeter.cmd` 退出额度条，再将新版完整解压到原目录并重新启动。安装路径不变时，原有自动启动任务和主题设置会保留。
 
 ## 显示模式
 
@@ -66,6 +70,6 @@ Windows 可能分别排列这两个图标，或将其中一个收进任务栏右
 
 ## 许可证
 
-Copyright © 2026 Cotorage. 本项目按 [GNU GPL 第 3 版](LICENSE)（`GPL-3.0-only`）发布，不提供担保。[v0.1.0 对应源码](https://github.com/Cotorage/codex-quota-meter/tree/v0.1.0)。
+Copyright © 2026 Cotorage. 本项目按 [GNU GPL 第 3 版](LICENSE)（`GPL-3.0-only`）发布，不提供担保。[v0.2.0 对应源码](https://github.com/Cotorage/codex-quota-meter/tree/v0.2.0)。
 
 这是独立社区项目，与 OpenAI 无隶属关系。发行包不包含 Codex 客户端、CLI 或桌宠素材。
