@@ -55,7 +55,8 @@ internal static class ThemeCheck
             Check(theme.IsDark(), "Codex double-quoted dark");
 
             using (var quit = new AutoResetEvent(false))
-            using (var bar = new MeterForm(false, quit, theme: theme))
+            using (var bar = new MeterForm(false, quit, theme: theme,
+                display: new MeterDisplay(Path.Combine(dir,"display.txt"))))
             {
                 var menu = bar.ContextMenuStrip.Items.OfType<ToolStripMenuItem>().Single(m => m.Text == "主题");
                 var choices = menu.DropDownItems.OfType<ToolStripMenuItem>().ToArray();

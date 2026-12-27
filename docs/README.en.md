@@ -2,17 +2,29 @@
 
 [简体中文](../README.md) · [Download v0.1.0](https://github.com/Cotorage/codex-quota-meter/releases/tag/v0.1.0)
 
-See how much Codex quota you have left, right under your desktop pet. The meter follows the pet as you drag it, hides with it, and exits when the desktop app’s main process ends.
+See how much Codex quota you have left under your desktop pet or in the Windows notification area. The meter exits when the desktop app’s main process ends.
+
+> This guide describes v0.2.0-preview.1. The published v0.1.0 release supports pet mode only.
 
 ![Light and dark themes showing weekly quota, both limits, and low balances](preview.png)
 
 ## Get started
 
-You’ll need 64-bit Windows, .NET Framework 4.8, the packaged Codex desktop app with pets, and a signed-in Codex CLI. The meter looks for the bundled `codex.exe` first, then checks `PATH`.
+You’ll need 64-bit Windows, .NET Framework 4.8, the packaged Codex desktop app and a signed-in Codex CLI. The meter looks for the bundled `codex.exe` first, then checks `PATH`.
 
 1. Download `CodexQuotaMeter-v0.1.0-win-x64.zip` and `SHA256SUMS.txt` from the release. Compare the result of `Get-FileHash .\CodexQuotaMeter-v0.1.0-win-x64.zip -Algorithm SHA256` with the published checksum.
-2. Extract the ZIP. Open Codex and show your pet.
-3. Run `CodexQuotaMeter.exe`. Hover over the meter or click it to see the last update and reset times.
+2. Extract the ZIP. Open the Codex desktop app.
+3. Run `CodexQuotaMeter.exe`. Hover over the bar or tray icon for remaining percentages and reset times.
+
+## Display modes
+
+Right-click the bar or tray icon and open **显示模式**. Your choice is saved.
+
+- **智能模式** (Smart, default) follows your pet. If the pet is hidden or disabled, the tray icon appears within about a second. The bar takes over when the pet returns.
+- **托盘模式** (Tray) stops pet tracking. The number shows the lower remaining percentage, or the only one available. Click for details and controls.
+- **桌宠模式** (Pet) hides the bar and pauses new queries when the pet is hidden.
+
+Check the taskbar overflow **∧** for hidden icons. Running the program again opens the menu.
 
 The meter shows **remaining** percentages for the five-hour and weekly limits. If Codex reports only one limit, you’ll see one bar. Balances turn amber at 20% and red at 10%.
 
@@ -29,7 +41,7 @@ For optional automatic startup, run `EnableAutoStart.cmd`. This creates a per-us
 
 The meter uses Windows UI Automation to locate the toolbar and samples cursor position and left-button state to follow drags. It doesn’t capture screenshots or read chat text.
 
-While visible, it normally queries `account/rateLimits/read` every five minutes through `codex app-server --stdio`. The CLI handles authentication. The meter saves your theme in `%LOCALAPPDATA%\CodexQuotaMeter\theme.txt`.
+The bar and tray share a reading from `account/rateLimits/read` through `codex app-server --stdio`, normally refreshed every five minutes. The CLI handles authentication. The meter stores your theme and display mode in `theme.txt` and `display.txt` under `%LOCALAPPDATA%\CodexQuotaMeter`.
 
 Optional 30-minute diagnostics under `%LOCALAPPDATA%\CodexQuotaMeter\Logs` include timestamps, screen coordinates, visibility, refresh status, and resource usage. Review logs before sharing.
 
@@ -42,6 +54,6 @@ Close the meter, then run these commands from the repository root in Windows Pow
 .\tests\BuildTests.ps1
 ```
 
-The offline tests cover quota parsing, movement, rendering, themes, and process lifetime.
+The offline tests cover quota parsing, movement, rendering, themes, display modes and process lifetime. Add `-TraySession` to the test command to briefly display a test bar and tray icon on an interactive Windows desktop.
 
 Independent project. Licensed under [GPL-3.0-only](../LICENSE).

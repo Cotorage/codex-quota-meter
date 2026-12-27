@@ -6,8 +6,9 @@ Push-Location -LiteralPath $PSScriptRoot
 try {
     $exe = & .\build.ps1
     & .\tests\BuildTests.ps1
-    $version = [Version]([Diagnostics.FileVersionInfo]::GetVersionInfo($exe.FullName).FileVersion)
-    $name = 'CodexQuotaMeter-v' + $version.ToString(3) + '-win-x64.zip'
+    $version = [Diagnostics.FileVersionInfo]::GetVersionInfo($exe.FullName).ProductVersion
+    if ($version -notmatch '^\d+\.\d+\.\d+(-[a-zA-Z0-9.-]+)?$') { throw 'Invalid release version' }
+    $name = 'CodexQuotaMeter-v' + $version + '-win-x64.zip'
     $dist = Join-Path $PSScriptRoot 'dist'
     [void][IO.Directory]::CreateDirectory($dist)
     $path = Join-Path $dist $name

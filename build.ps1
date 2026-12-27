@@ -4,7 +4,7 @@ $refs = @('System.dll','System.Drawing.dll','System.Windows.Forms.dll','System.W
 $options = @($refs | ForEach-Object { '/reference:' + (Join-Path $fw $_) })
 Push-Location -LiteralPath $PSScriptRoot
 try {
-    & (Join-Path $fw 'csc.exe') /nologo /target:winexe /platform:x64 /optimize+ /langversion:5 /codepage:65001 /out:CodexQuotaMeter.exe @options .\CodexQuotaMeter.cs .\MeterTheme.cs .\DesktopHost.cs .\PetTracker.cs .\DragMotion.cs .\QuotaReader.cs
+    & (Join-Path $fw 'csc.exe') /nologo /target:winexe /platform:x64 /optimize+ /langversion:5 /codepage:65001 /out:CodexQuotaMeter.exe @options .\CodexQuotaMeter.cs .\MeterTheme.cs .\MeterDisplay.cs .\TrayMeter.cs .\TrayBadge.cs .\DesktopHost.cs .\PetTracker.cs .\DragMotion.cs .\QuotaReader.cs
     if ($LASTEXITCODE) { throw 'Compilation failed' }
     Get-Item -LiteralPath .\CodexQuotaMeter.exe | Select-Object FullName,Length,LastWriteTime
 } finally {

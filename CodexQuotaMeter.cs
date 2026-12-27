@@ -14,8 +14,9 @@ using System.Windows.Forms;
 
 [assembly: System.Reflection.AssemblyTitle("Codex Quota Meter")]
 [assembly: System.Reflection.AssemblyProduct("Codex Quota Meter")]
-[assembly: System.Reflection.AssemblyVersion("0.1.0.0")]
-[assembly: System.Reflection.AssemblyFileVersion("0.1.0.0")]
+[assembly: System.Reflection.AssemblyVersion("0.2.0.0")]
+[assembly: System.Reflection.AssemblyFileVersion("0.2.0.0")]
+[assembly: System.Reflection.AssemblyInformationalVersion("0.2.0-preview.1")]
 [assembly: System.Reflection.AssemblyCopyright("Copyright (C) 2026 Cotorage · GPL-3.0-only")]
 
 internal static class Program
@@ -76,18 +77,26 @@ internal static class Program
         bool created;
         using(var instance=new Mutex(true,key,out created))
         {
-            if(!created) return;
+            if(!created) {
+                // A manual relaunch offers a way back from Pet mode with a hidden pet.
+                // Scheduled activations must not pop up a menu.
+                EventWaitHandle show;
+                if(args.Length==0 && EventWaitHandle.TryOpenExisting(key+".menu",out show))
+                    using(show) show.Set();
+                return;
+            }
             int idx=Array.IndexOf(args,"--log");
             if(idx>=0 && idx+1<args.Length)StartLog(args[idx+1]);
             Log("start pid="+Process.GetCurrentProcess().Id+" processors="+Environment.ProcessorCount);
             using(var desktop=fixture?null:DesktopHost.Resolve(args))
             using(var quit=new EventWaitHandle(false,EventResetMode.AutoReset,key+".quit"))
+            using(var showMenu=new EventWaitHandle(false,EventResetMode.AutoReset,key+".menu"))
             {
                 if(!fixture && desktop==null) { Log("stop reason=no-desktop"); return; }
                 if(desktop!=null) Log("desktop pid="+desktop.Pid);
                 Application.EnableVisualStyles();
                 Application.SetCompatibleTextRenderingDefault(false);
-                using(var bar=new MeterForm(fixture,quit,desktop:desktop)) {
+                using(var bar=new MeterForm(fixture,quit,desktop:desktop){MenuRequest=showMenu}) {
                     bar.StartTracking();
                     Application.Run();
                 }
@@ -100,7 +109,13 @@ internal static class Program
 
 internal sealed class MeterForm:Form
 {
-    readonly PetTracker tracker;
+    PetTracker tracker;
+    readonly IPetPointer input;
+    readonly MeterDisplay display;
+    readonly Func<QuotaSnapshot> readQuota;
+    TrayMeter tray;
+    internal EventWaitHandle MenuRequest;
+    internal bool TrayVisible {get {return tray!=null && tray.Visible;}}
     readonly EventWaitHandle quit;
     readonly WaitHandle desktop;
     readonly MeterTheme theme;
@@ -139,7 +154,8 @@ internal sealed class MeterForm:Form
     protected override CreateParams CreateParams {
         get { var p=base.CreateParams; p.ExStyle|=0x08080080; return p; } // no activate, layered, tool window
     }
-    internal MeterForm(bool fixture,EventWaitHandle quit,IPetPointer input=null,WaitHandle desktop=null,MeterTheme theme=null)
+    internal MeterForm(bool fixture,EventWaitHandle quit,IPetPointer input=null,WaitHandle desktop=null,
+                       MeterTheme theme=null,MeterDisplay display=null,Func<QuotaSnapshot> readQuota=null)
     {
         this.fixture=fixture; this.quit=quit; this.desktop=desktop;
         Text="Codex 额度条"; FormBorderStyle=FormBorderStyle.None;
@@ -147,10 +163,27 @@ internal sealed class MeterForm:Form
         AutoScaleMode=AutoScaleMode.None; TopMost=true;
         Location=new Point(-3000,-3000); Size=new Size(120,34);
         this.theme=fixture?null:(theme ?? MeterTheme.ForCurrentUser());
-        var host=desktop as DesktopHost;
-        tracker=new PetTracker(fixture,(r,d,source)=>Post(()=>Follow(r,d,source)),Program.Log,input,host==null?0:host.Pid);
+        this.input=input;
+        this.readQuota=readQuota;
+        if(!fixture && readQuota==null) this.readQuota=QuotaReader.Read;
+        this.display=display ?? (fixture?null:MeterDisplay.ForCurrentUser());
+        var summary=new ToolStripLabel(){TextAlign=ContentAlignment.MiddleLeft,Visible=false};
+        var rule=new ToolStripSeparator(){Visible=false};
+        menu.Items.Add(summary);
+        menu.Items.Add(rule);
+        menu.Opening+=(s,e)=>{
+            summary.Text=TipText();
+            summary.Visible=rule.Visible=!Visible;
+        };
         menu.Items.Add(refresh);
         refresh.Click+=(s,e)=>RefreshData();
+        if(this.display!=null) {
+            var modes=new ToolStripMenuItem("显示模式");
+            AddMode(modes,"智能模式",DisplayMode.Smart);
+            AddMode(modes,"托盘模式",DisplayMode.Tray);
+            AddMode(modes,"桌宠模式",DisplayMode.Pet);
+            menu.Items.Add(modes);
+        }
         if(!fixture) {
             var themes=new ToolStripMenuItem("主题");
             AddTheme(themes,"跟随 Codex",ThemeMode.Codex);
@@ -164,19 +197,59 @@ internal sealed class MeterForm:Form
                 string file=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
                     "CodexQuotaMeter","Logs","live-"+DateTime.Now.ToString("yyyyMMdd-HHmmss")+".log");
                 bool ok=Program.StartLog(file);
-                tip.Show(ok?"已开始记录 30 分钟":"日志目录不可写",this,0,-40,2500);
+                Notify(ok?"已开始记录 30 分钟":"日志目录不可写");
             };
         }
         menu.Items.Add("退出额度条",null,(s,e)=>Finish());
         ContextMenuStrip=menu;
         MouseClick+=(s,e)=>{if(e.Button==MouseButtons.Left)tip.Show(TipText(),this,0,-76,6000);};
         clock.Interval=500;clock.Tick+=(s,e)=>Tick();
-        if(fixture) data=new QuotaSnapshot{ShortRemaining=72,WeekRemaining=46,Updated=DateTime.Now};
+        if(fixture && readQuota==null) data=new QuotaSnapshot{ShortRemaining=72,WeekRemaining=46,Updated=DateTime.Now};
     }
     internal void StartTracking()
     {
         var handle=Handle;
-        tracker.Start(); clock.Start();
+        clock.Start();
+        ApplyMode();
+    }
+    void AddMode(ToolStripMenuItem parent,string label,DisplayMode mode)
+    {
+        var item=new ToolStripMenuItem(label){Checked=display.Mode==mode};
+        item.Click+=(s,e)=>{
+            bool saved=display.Select(mode);
+            foreach(ToolStripMenuItem sibling in parent.DropDownItems) sibling.Checked=sibling==item;
+            if(clock.Enabled) ApplyMode();
+            if(!saved) Notify("已切换显示模式，本次选择未能保存");
+        };
+        parent.DropDownItems.Add(item);
+    }
+    void Notify(string message)
+    {
+        if(TrayVisible) tray.Notify(message);
+        else if(Visible) tip.Show(message,this,0,-40,2500);
+    }
+    void ApplyMode()
+    {
+        var mode=display==null?DisplayMode.Pet:display.Mode;
+        Program.Log("display mode="+mode);
+        if(mode==DisplayMode.Tray) {
+            StopTracker();
+            HidePet();
+        } else if(tracker==null) {
+            var host=desktop as DesktopHost;
+            PetTracker next=null;
+            next=new PetTracker(fixture,(r,d,source)=>Post(()=>{
+                // A queued position from a stopped watcher must not resurrect the bar.
+                if(next==tracker) Follow(r,d,source);
+            }),Program.Log,input,host==null?0:host.Pid);
+            tracker=next;
+            tracker.Start();
+        }
+        UpdateDisplay(true);
+    }
+    void StopTracker()
+    {
+        if(tracker!=null){tracker.Stop();tracker=null;}
     }
     void Post(Action action)
     {
@@ -185,11 +258,17 @@ internal sealed class MeterForm:Form
     }
     void Finish()
     {
-        closing=true;clock.Stop();tracker.Stop();Hide();Application.ExitThread();
+        closing=true;clock.Stop();StopTracker();
+        if(tray!=null) tray.Hide();
+        Hide();Application.ExitThread();
     }
     protected override void Dispose(bool disposing)
     {
-        if(disposing) { tracker.Stop(); clock.Dispose();tip.Dispose();menu.Dispose(); }
+        if(disposing) {
+            StopTracker();
+            if(tray!=null){tray.Dispose();tray=null;}
+            clock.Dispose();tip.Dispose();menu.Dispose();
+        }
         base.Dispose(disposing);
     }
     void AddTheme(ToolStripMenuItem parent,string label,ThemeMode mode)
@@ -198,8 +277,8 @@ internal sealed class MeterForm:Form
         item.Click+=(s,e)=>{
             bool saved=theme.Select(mode);
             foreach(ToolStripMenuItem sibling in parent.DropDownItems) sibling.Checked=sibling==item;
-            if(UpdateTheme()) PaintBar();
-            if(!saved) tip.Show("已切换主题，本次选择未能保存",this,0,-40,3000);
+            if(UpdateTheme()) UpdateDisplay(true);
+            if(!saved) Notify("已切换主题，本次选择未能保存");
         };
         parent.DropDownItems.Add(item);
     }
@@ -216,6 +295,7 @@ internal sealed class MeterForm:Form
     {
         if(quit.WaitOne(0)){Finish();return;}
         if(desktop!=null && desktop.WaitOne(0)){Program.Log("desktop exited");Finish();return;}
+        if(MenuRequest!=null && MenuRequest.WaitOne(0) && !menu.Visible) menu.Show(Cursor.Position);
         var now=DateTime.Now;
         if(now>=logAt)
         {
@@ -229,20 +309,40 @@ internal sealed class MeterForm:Form
             }
             logAt=now.AddSeconds(5);
         }
-        if(!Visible) return;
-        if(elapsed.ElapsedMilliseconds>=nextThemeCheck && UpdateTheme()) PaintBar();
+        UpdateDisplay(false);
+    }
+    // Both surfaces share one snapshot, one retry deadline and one active query.
+    void UpdateDisplay(bool redraw)
+    {
+        if(closing) return;
+        long timing=elapsed.ElapsedMilliseconds;
+        bool hasPet=!anchor.IsEmpty;
+        bool wantTray=display!=null && display.WantsTray(hasPet,timing);
+        if(!wantTray && TrayVisible) {
+            tray.Hide();
+            Program.Log("tray hide");
+        }
+        bool active=display==null ? hasPet : display.NeedsQuota(hasPet);
+        if(!active) return;
+        if((redraw || timing>=nextThemeCheck) && UpdateTheme()) redraw=true;
+        var now=DateTime.Now;
         bool past=data!=null && (data.ShortReset<=now || data.WeekReset<=now);
-        if(!expired && past) {expired=true; retry=now; PaintBar();}
-        if(!fixture && !loading && now>=retry) RefreshData();
+        if(!expired && past) {expired=true; retry=now; redraw=true;}
+        if(wantTray && (!TrayVisible || redraw)){
+            if(!TrayVisible) Program.Log("tray show");
+            if(tray==null) tray=new TrayMeter(menu);
+            tray.Show(data,failed||expired,dark);
+        } else if(hasPet && redraw) PaintBar();
+        if(readQuota!=null && !loading && now>=retry) RefreshData();
     }
     void RefreshData()
     {
-        if(loading || fixture || closing) return;
+        if(loading || readQuota==null || closing) return;
         loading=true;refresh.Enabled=false;
         ThreadPool.QueueUserWorkItem(delegate{
             QuotaSnapshot result=null;
             var watch=Stopwatch.StartNew();
-            try { result=QuotaReader.Read(); }
+            try { result=readQuota(); }
             catch(Exception ex){Program.Log("quota error "+ex.GetType().Name);}
             Program.Log("quota success="+(result!=null)+" ms="+watch.ElapsedMilliseconds+
                 (result==null?"":" has5h="+result.ShortRemaining.HasValue+" hasWeek="+result.WeekRemaining.HasValue));
@@ -252,22 +352,27 @@ internal sealed class MeterForm:Form
                 failed=result==null;
                 if(result!=null) { data=result;expired=data.ShortReset<=DateTime.Now || data.WeekReset<=DateTime.Now; }
                 retry=DateTime.Now.AddMinutes(failed||expired?1:5);
-                PaintBar();
+                UpdateDisplay(true);
             });
         });
     }
-    void Follow(Rectangle rect,int scale,string source)
+    void HidePet()
     {
-        if(closing)return;
+        anchor=Rectangle.Empty;
+        if(Visible){menu.Close();tip.Hide(this);Hide();Program.Log("hide");}
+    }
+    internal void Follow(Rectangle rect,int scale,string source)
+    {
+        if(closing || tracker==null)return;
         bool redraw=!Visible || dpi!=scale;
-        anchor=rect; dpi=scale;
         if(rect.IsEmpty)
         {
-            if(Visible){menu.Close();tip.Hide(this);Hide();Program.Log("hide");}
+            if(display!=null && !anchor.IsEmpty) display.LostPet(elapsed.ElapsedMilliseconds);
+            HidePet();
             return;
         }
-        if(!Visible) UpdateTheme();
-        if(redraw) PaintBar();
+        anchor=rect; dpi=scale;
+        if(redraw) UpdateDisplay(true);
         else
         {
             var point=Position(Size);
@@ -280,7 +385,6 @@ internal sealed class MeterForm:Form
             Program.Log("show");
         }
         if(Program.Diagnostics)Program.Log("follow "+(anchor.Left+anchor.Width/2)+" "+anchor.Bottom+" "+Left+" "+Top+" "+Width+" "+Height+" source="+source);
-        if(!fixture && !loading && DateTime.Now>=retry)RefreshData();
     }
     Point Position(Size sz)
     {
