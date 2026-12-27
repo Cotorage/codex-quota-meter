@@ -1,0 +1,28 @@
+# Executables and generated packages
+*.exe
+*.pdb
+*.dll
+*.zip
+/dist/
+/bin/
+/obj/
+
+# Local data and generated test output
+*.log
+*.csv
+*.bak
+/tests/*.png
+/tests/baseline-*/
+/tests/theme-check-*/
+/.codex/
+/.env*
+/theme.txt
+/Logs/
+
+# Editor and OS data
+.vs/
+.vscode/
+*.user
+*.suo
+Thumbs.db
+Desktop.ini
