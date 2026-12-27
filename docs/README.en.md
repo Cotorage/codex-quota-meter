@@ -1,8 +1,6 @@
 # Codex Quota Meter
 
-[简体中文](../README.md) · [Stable release v0.2.0](https://github.com/Cotorage/codex-quota-meter/releases/tag/v0.2.0)
-
-> This guide covers the bilingual v0.3.0-preview.1 build. The published v0.2.0 release has a Chinese-only interface.
+[简体中文](../README.md) · [Download v0.3.0 for Windows x64](https://github.com/Cotorage/codex-quota-meter/releases/tag/v0.3.0)
 
 See how much Codex quota you have left under your desktop pet or in the Windows notification area. The meter exits when the desktop app’s main process ends.
 
@@ -18,15 +16,15 @@ Both previews use simulated data.
 
 You’ll need 64-bit Windows, .NET Framework 4.8, the packaged Codex desktop app and a signed-in Codex CLI. The meter looks for the bundled `codex.exe` first, then checks `PATH`.
 
-1. Get the preview ZIP and `SHA256SUMS.txt`. The executable is unsigned. Compare the result of `Get-FileHash .\CodexQuotaMeter-v0.3.0-preview.1-win-x64.zip` with the checksum.
+1. Download `CodexQuotaMeter-v0.3.0-win-x64.zip` and `SHA256SUMS.txt` from the [v0.3.0 release](https://github.com/Cotorage/codex-quota-meter/releases/tag/v0.3.0). The executable is unsigned. Compare the result of `Get-FileHash .\CodexQuotaMeter-v0.3.0-win-x64.zip` with the published checksum.
 2. Extract the ZIP. Open the Codex desktop app.
 3. Run `CodexQuotaMeter.exe`. Hover over the bar or tray icon for remaining percentages and reset times.
 
-**Upgrading?** Run `ExitMeter.cmd` in the old folder, extract the new ZIP into that folder and start the meter again. Keeping the same path preserves your startup task and theme settings.
+**Upgrading?** Run `ExitMeter.cmd` in the old folder, extract the new ZIP into that folder and start the meter again. Keeping the same path preserves your startup task, display mode, theme and language settings.
 
 ## Language
 
-The meter follows the Windows display language by default. Chinese displays use Simplified Chinese. All other languages use English. Right-click the bar or either tray number and open **语言 / Language**. Choose **Follow system**, **简体中文** or **English**. Changes take effect immediately and persist across restarts, independently of your theme.
+The meter follows the Windows display language by default. If Windows is set to Chinese, the meter uses Simplified Chinese. Otherwise it uses English. Right-click the bar or either tray number and open **语言 / Language**. Choose **Follow system**, **简体中文** or **English**. Changes take effect immediately and persist across restarts, independently of your theme.
 
 ## Display modes
 
@@ -68,4 +66,4 @@ Close the meter, then run these commands from the repository root in Windows Pow
 
 The offline tests cover quota parsing, movement, rendering, themes, display modes and process lifetime. Add `-TraySession` to the test command to briefly display a test bar, tray icons and details panel on an interactive Windows desktop.
 
-Independent project. Licensed under [GPL-3.0-only](../LICENSE). [Source for v0.2.0](https://github.com/Cotorage/codex-quota-meter/tree/v0.2.0).
+Independent project. Licensed under [GPL-3.0-only](../LICENSE). [Source for v0.3.0](https://github.com/Cotorage/codex-quota-meter/tree/v0.3.0).
