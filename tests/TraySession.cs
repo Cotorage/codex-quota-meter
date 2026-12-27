@@ -1,5 +1,5 @@
 // Optional Windows shell integration test. No changes to the desktop client,
-// physical pointer, taskbar preferences or the user's stored display mode.
+// physical pointer, taskbar preferences or the user's stored settings.
 using System;
 using System.Diagnostics;
 using System.Drawing;
@@ -50,11 +50,21 @@ internal static class TraySession
         return tray.ShortIcon.Visible==hasShort && tray.WeekIcon.Visible==hasWeek &&
             Registered(shortId)==hasShort && Registered(weekId)==hasWeek;
     }
-    static bool BothHints(TrayMeter tray,string shortValue,string weekValue)
+    static bool BothHints(TrayMeter tray,string shortValue,string weekValue,string weekly="每周")
     {
         string a=tray.ShortIcon.Text,b=tray.WeekIcon.Text;
-        return a.StartsWith("5h",StringComparison.Ordinal) && b.StartsWith("每周",StringComparison.Ordinal)
+        return a.StartsWith("5h",StringComparison.Ordinal) && b.StartsWith(weekly,StringComparison.Ordinal)
             && a.Contains(shortValue) && a.Contains(weekValue) && b.Contains(shortValue) && b.Contains(weekValue);
+    }
+    static ToolStripMenuItem[] LanguageItems(MeterForm bar)
+    {
+        return bar.ContextMenuStrip.Items.OfType<ToolStripMenuItem>().Single(m=>m.Text=="语言 / Language")
+            .DropDownItems.OfType<ToolStripMenuItem>().ToArray();
+    }
+    static bool SelectedLanguage(MeterForm bar,int index)
+    {
+        var items=LanguageItems(bar);
+        return items.Length==3 && items[index].Checked && items.Count(m=>m.Checked)==1;
     }
     // Exercise both MouseClick subscriptions without moving the user's pointer.
     static void ClickIcon(NotifyIcon icon)
@@ -70,6 +80,8 @@ internal static class TraySession
         Application.SetCompatibleTextRenderingDefault(false);
         var pref=Path.GetFullPath(Path.Combine("tests","display-"+Guid.NewGuid().ToString("N")+".txt"));
         var display=new MeterDisplay(pref);
+        var languagePath=Path.GetFullPath(Path.Combine("tests","language-"+Guid.NewGuid().ToString("N")+".txt"));
+        var language=new MeterLanguage(languagePath,()=>"zh-CN");
         int reads=0;
         Func<QuotaSnapshot> read=()=>{
             int n=Interlocked.Increment(ref reads);
@@ -80,7 +92,7 @@ internal static class TraySession
         try {
             using(var quit=new AutoResetEvent(false))
             using(var host=new ManualResetEvent(false))
-            using(var bar=new MeterForm(true,quit,desktop:host,display:display,readQuota:read)){
+            using(var bar=new MeterForm(true,quit,desktop:host,display:display,readQuota:read,language:language)){
                 var commands=bar.ContextMenuStrip.Items.OfType<ToolStripMenuItem>();
                 var modes=commands.Single(m=>m.Text=="显示模式").DropDownItems.OfType<ToolStripMenuItem>().ToArray();
                 Check(modes.Length==3 && modes[0].Checked,"Smart mode selected");
@@ -93,6 +105,27 @@ internal static class TraySession
                 Check(shortId.hwnd!=weekId.hwnd || shortId.id!=weekId.id,"Distinct shell identifiers");
                 Check(IconState(tray,shortId,weekId,true,true) && BothHints(tray,"72%","46%"),
                     "Both Explorer icons and initial tooltips");
+                Check(SelectedLanguage(bar,0) && !language.English,"Follow Windows by default");
+                LanguageItems(bar)[2].PerformClick(); Pump(100);
+                Check(SelectedLanguage(bar,2) && language.English && commands.Any(m=>m.Text=="Refresh quota") &&
+                    commands.Any(m=>m.Text=="Display mode") && commands.Any(m=>m.Text=="Quit") &&
+                    BothHints(tray,"72%","46%","Weekly"),"English menu and both tooltips update in place");
+                var restored=new MeterLanguage(languagePath,()=>"zh-CN");
+                Check(restored.Mode==LanguageMode.English && restored.English,"English override survives reload");
+                LanguageItems(bar)[1].PerformClick(); Pump(100);
+                Check(SelectedLanguage(bar,1) && !language.English && commands.Any(m=>m.Text=="刷新额度") &&
+                    commands.Any(m=>m.Text=="退出额度条") && BothHints(tray,"72%","46%"),
+                    "Chinese menu and both tooltips return immediately");
+                restored=new MeterLanguage(languagePath,()=>"en-US");
+                Check(restored.Mode==LanguageMode.Chinese && !restored.English,"Chinese overrides English Windows");
+                LanguageItems(bar)[0].PerformClick(); Pump(100);
+                restored=new MeterLanguage(languagePath,()=>"en-US");
+                Check(SelectedLanguage(bar,0) && !language.English && restored.Mode==LanguageMode.System &&
+                    restored.English,"System choice tracks the current Windows language after reload");
+                modes=commands.Single(m=>m.Text=="显示模式").DropDownItems.OfType<ToolStripMenuItem>().ToArray();
+                Check(reads==1 && display.Mode==DisplayMode.Smart && modes[0].Checked &&
+                    IconState(tray,shortId,weekId,true,true) && BothHints(tray,"72%","46%"),
+                    "Changing language preserves smart mode, icons and cached reading");
                 var refresh=commands.Single(m=>m.Text=="刷新额度");
                 refresh.PerformClick(); Pump(350);
                 Check(reads==2 && BothHints(tray,"72%","15%"),"Refresh updates both tooltips");
@@ -115,11 +148,22 @@ internal static class TraySession
                 Check(!tray.DetailsVisible,"Second click closes details");
                 ClickIcon(tray.WeekIcon);
                 Check(tray.DetailsVisible,"Weekly icon opens details");
+                var details=(TrayDetails)Field(tray,"details");
+                LanguageItems(bar)[2].PerformClick();
+                Check(tray.DetailsVisible && details.Text=="Codex quota" &&
+                    details.AccessibleName.Contains("Weekly") && reads==5,"Open panel switches to English");
                 var rect=new Rectangle(70,90,330,40);
                 bar.Follow(rect,96,"test");
                 Pump(120);
                 Check(bar.Visible && !bar.TrayVisible && !tray.DetailsVisible &&
                     IconState(tray,shortId,weekId,false,false),"Bar replaces both icons and closes details");
+                var tip=(ToolTip)Field(bar,"tip");
+                var bounds=bar.Bounds;
+                Check(tip.GetToolTip(bar).Contains("5 hours") && tip.GetToolTip(bar).Contains("Weekly"),
+                    "English pet tooltip after switching from tray");
+                LanguageItems(bar)[0].PerformClick();
+                Check(bar.Visible && bar.Bounds==bounds && reads==5 && tip.GetToolTip(bar).Contains("每周") &&
+                    bar.AccessibleName.Contains("5 小时"),"Return to system Chinese without moving the bar");
                 bar.Follow(Rectangle.Empty,96,"hidden");
                 Pump(120);
                 Check(!bar.Visible && !bar.TrayVisible,"No flicker on brief loss");
@@ -153,6 +197,6 @@ internal static class TraySession
         } catch(Exception error) {
             Console.Error.WriteLine(error);
             return 1;
-        } finally {File.Delete(pref);}
+        } finally {File.Delete(pref);File.Delete(languagePath);}
     }
 }

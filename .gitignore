@@ -17,6 +17,8 @@
 /.codex/
 /.env*
 /theme.txt
+/language.txt
+/tests/language-*.txt
 /Logs/
 
 # Editor and OS data

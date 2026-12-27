@@ -6,7 +6,7 @@ try {
     $refs = @('System.dll','System.Drawing.dll','System.Windows.Forms.dll','System.Web.Extensions.dll','WPF\WindowsBase.dll','WPF\UIAutomationClient.dll','WPF\UIAutomationTypes.dll')
     $options = @($refs | ForEach-Object { '/reference:' + (Join-Path $fw $_) })
     $options += @('/nologo','/platform:x64','/optimize+','/codepage:65001','/langversion:5')
-    $sources = @('.\CodexQuotaMeter.cs','.\LayeredForm.cs','.\MeterTheme.cs','.\MeterDisplay.cs','.\TrayMeter.cs','.\TrayBadge.cs','.\TrayDetails.cs','.\DesktopHost.cs','.\PetTracker.cs','.\DragMotion.cs','.\QuotaReader.cs')
+    $sources = @('.\CodexQuotaMeter.cs','.\LayeredForm.cs','.\MeterTheme.cs','.\MeterDisplay.cs','.\MeterLanguage.cs','.\MeterText.cs','.\TrayMeter.cs','.\TrayBadge.cs','.\TrayDetails.cs','.\DesktopHost.cs','.\PetTracker.cs','.\DragMotion.cs','.\QuotaReader.cs')
     $compiler=Join-Path $fw 'csc.exe'
     & $compiler @options /target:winexe /out:tests\PetFixture.exe tests\Fixture.cs
     if ($LASTEXITCODE) {throw 'fixture compilation failed'}
@@ -18,6 +18,8 @@ try {
     if ($LASTEXITCODE) {throw 'lifetime compilation failed'}
     & $compiler @options /target:exe /main:ThemeCheck /out:tests\ThemeCheck.exe @sources tests\ThemeCheck.cs
     if ($LASTEXITCODE) {throw 'theme compilation failed'}
+    & $compiler @options /target:exe /main:LanguageCheck /out:tests\LanguageCheck.exe .\MeterLanguage.cs tests\LanguageCheck.cs
+    if ($LASTEXITCODE) {throw 'language compilation failed'}
     & $compiler @options /target:exe /main:DisplayCheck /out:tests\DisplayCheck.exe @sources tests\DisplayCheck.cs
     if ($LASTEXITCODE) {throw 'display compilation failed'}
     & $compiler @options /target:exe /main:BadgeCheck /out:tests\BadgeCheck.exe .\TrayBadge.cs tests\BadgeCheck.cs
@@ -34,6 +36,8 @@ try {
     if ($LASTEXITCODE) {throw 'lifetime tests failed'}
     .\tests\ThemeCheck.exe
     if ($LASTEXITCODE) {throw 'theme tests failed'}
+    .\tests\LanguageCheck.exe
+    if ($LASTEXITCODE) {throw 'language tests failed'}
     .\tests\DisplayCheck.exe
     if ($LASTEXITCODE) {throw 'display tests failed'}
     .\tests\BadgeCheck.exe

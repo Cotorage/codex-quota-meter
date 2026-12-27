@@ -25,6 +25,7 @@ internal static class ThemeCheck
     {
         string dir = Path.GetFullPath(Path.Combine("tests", "theme-check-" + Guid.NewGuid().ToString("N")));
         string pref = Path.Combine(dir, "theme.txt");
+        string languagePath = Path.Combine(dir, "language.txt");
         string config = Path.Combine(dir, "config.toml");
         Directory.CreateDirectory(dir);
         try
@@ -54,9 +55,10 @@ internal static class ThemeCheck
             Configure(config, "[desktop]\nappearanceTheme = \"dark\"\n");
             Check(theme.IsDark(), "Codex double-quoted dark");
 
+            var language = new MeterLanguage(languagePath, () => "zh-CN");
             using (var quit = new AutoResetEvent(false))
             using (var bar = new MeterForm(false, quit, theme: theme,
-                display: new MeterDisplay(Path.Combine(dir,"display.txt"))))
+                display: new MeterDisplay(Path.Combine(dir,"display.txt")), language: language))
             {
                 var menu = bar.ContextMenuStrip.Items.OfType<ToolStripMenuItem>().Single(m => m.Text == "主题");
                 var choices = menu.DropDownItems.OfType<ToolStripMenuItem>().ToArray();
@@ -79,6 +81,18 @@ internal static class ThemeCheck
                         Check(theme.IsDark(), "Direct system mode follows changes");
                     }
                 }
+                var commands = bar.ContextMenuStrip.Items.OfType<ToolStripMenuItem>();
+                var languages = commands.Single(m => m.Text == "语言 / Language").DropDownItems.OfType<ToolStripMenuItem>().ToArray();
+                Check(languages.Select(m => m.Text).SequenceEqual(new[]{"跟随系统","简体中文","English"}),"Language menu");
+                languages[2].PerformClick();
+                Check(bar.Text == "Codex Quota Meter" && menu.Text == "Theme" && languages[0].Text == "Follow system",
+                    "English title and menu");
+                Check(choices.Select(m=>m.Text).SequenceEqual(new[]{"Follow Codex","Follow system","Always light","Always dark"}),
+                    "Translate theme items in place");
+                Check(commands.Any(m=>m.Text=="Log diagnostics for 30 minutes"),"English diagnostics");
+                Check(choices[0].Checked && theme.Mode==ThemeMode.Codex,"Language keeps the theme");
+                languages[0].PerformClick();
+                Check(menu.Text=="主题" && choices.Select(m=>m.Text).SequenceEqual(labels),"Return to system language");
             }
             Console.WriteLine("Theme checks passed.");
             return 0;
@@ -91,6 +105,7 @@ internal static class ThemeCheck
         finally
         {
             File.Delete(pref);
+            File.Delete(languagePath);
             File.Delete(config);
             Directory.Delete(dir);
         }

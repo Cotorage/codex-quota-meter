@@ -1,14 +1,16 @@
 # Codex Quota Meter
 
-[简体中文](../README.md) · [Download v0.2.0](https://github.com/Cotorage/codex-quota-meter/releases/tag/v0.2.0)
+[简体中文](../README.md) · [Stable release v0.2.0](https://github.com/Cotorage/codex-quota-meter/releases/tag/v0.2.0)
+
+> This guide covers the bilingual v0.3.0-preview.1 build. The published v0.2.0 release has a Chinese-only interface.
 
 See how much Codex quota you have left under your desktop pet or in the Windows notification area. The meter exits when the desktop app’s main process ends.
 
 **Smart mode** follows your pet by default. Hide the pet and the remaining percentages appear in the taskbar. Click either number to see both balances and reset times.
 
-![Tray icons and details in light and dark themes. Blue marks five hours and teal marks the weekly limit.](tray.png)
+![Tray icons and details in light and dark themes. Blue marks five hours and teal marks the weekly limit.](tray-en.png)
 
-![Light and dark themes showing weekly quota, both limits, and low balances](preview.png)
+![Light and dark themes showing weekly quota, both limits, and low balances](preview-en.png)
 
 Both previews use simulated data.
 
@@ -16,25 +18,29 @@ Both previews use simulated data.
 
 You’ll need 64-bit Windows, .NET Framework 4.8, the packaged Codex desktop app and a signed-in Codex CLI. The meter looks for the bundled `codex.exe` first, then checks `PATH`.
 
-1. Download `CodexQuotaMeter-v0.2.0-win-x64.zip` and `SHA256SUMS.txt` from the [v0.2.0 release](https://github.com/Cotorage/codex-quota-meter/releases/tag/v0.2.0). The executable is unsigned. Compare the result of `Get-FileHash .\CodexQuotaMeter-v0.2.0-win-x64.zip` with the published checksum.
+1. Get the preview ZIP and `SHA256SUMS.txt`. The executable is unsigned. Compare the result of `Get-FileHash .\CodexQuotaMeter-v0.3.0-preview.1-win-x64.zip` with the checksum.
 2. Extract the ZIP. Open the Codex desktop app.
 3. Run `CodexQuotaMeter.exe`. Hover over the bar or tray icon for remaining percentages and reset times.
 
 **Upgrading?** Run `ExitMeter.cmd` in the old folder, extract the new ZIP into that folder and start the meter again. Keeping the same path preserves your startup task and theme settings.
 
+## Language
+
+The meter follows the Windows display language by default. Chinese displays use Simplified Chinese. All other languages use English. Right-click the bar or either tray number and open **语言 / Language**. Choose **Follow system**, **简体中文** or **English**. Changes take effect immediately and persist across restarts, independently of your theme.
+
 ## Display modes
 
-Right-click the bar or tray icon and open **显示模式**. Your choice is saved.
+Right-click the bar or tray icon and open **Display mode**. Your choice is saved.
 
-- **智能模式** (Smart, default) follows your pet. If the pet is hidden or disabled, the tray numbers appear within about a second. The bar takes over when the pet returns.
-- **托盘模式** (Tray) always shows remaining quota in the notification area and stops tracking the pet.
-- **桌宠模式** (Pet) hides the bar and pauses new queries when the pet is hidden.
+- **Smart** (default) follows your pet. If the pet is hidden or disabled, the tray numbers appear within about a second. The bar takes over when the pet returns.
+- **System tray** always shows remaining quota in the notification area and stops tracking the pet.
+- **Desktop pet** hides the bar and pauses new queries when the pet is hidden.
 
 The tray shows **remaining** percentages. Blue underlines the five-hour balance and teal underlines the weekly balance. Click either number for details and reset times. Click again or press Esc to dismiss. The numbers adapt to the taskbar theme. The details panel uses the meter theme.
 
 If Codex reports only one limit, you’ll see one number or bar. Balances turn amber at 20% and red at 10%. Windows can reorder or hide the two icons separately. Drag hidden icons out of the taskbar overflow **∧** to keep them visible. Running the program again opens the menu.
 
-The right-click menu is in Chinese. Choose **刷新额度** to refresh or **退出额度条** to quit. Under **主题**, you can match Codex or Windows, or select a fixed light or dark theme. If the pet is hidden, run `ExitMeter.cmd` to quit.
+Right-click and choose **Refresh quota** or **Quit**. Under **Theme**, you can match Codex or Windows, or select a fixed light or dark theme. If the pet is hidden, run `ExitMeter.cmd` to quit.
 
 For optional automatic startup, run `EnableAutoStart.cmd`. This creates a per-user Windows scheduled task triggered by desktop app launches. Run `DisableAutoStart.cmd` before moving or deleting the folder.
 
@@ -47,7 +53,7 @@ For optional automatic startup, run `EnableAutoStart.cmd`. This creates a per-us
 
 The meter uses Windows UI Automation to locate the toolbar and samples cursor position and left-button state to follow drags. It doesn’t capture screenshots or read chat text.
 
-The bar and tray share a reading from `account/rateLimits/read` through `codex app-server --stdio`, normally refreshed every five minutes. The CLI handles authentication. The meter stores your theme and display mode in `theme.txt` and `display.txt` under `%LOCALAPPDATA%\CodexQuotaMeter`.
+The bar and tray share a reading from `account/rateLimits/read` through `codex app-server --stdio`, normally refreshed every five minutes. The CLI handles authentication. The meter stores your preferences in `theme.txt`, `display.txt` and `language.txt` under `%LOCALAPPDATA%\CodexQuotaMeter`.
 
 Optional 30-minute diagnostics under `%LOCALAPPDATA%\CodexQuotaMeter\Logs` include timestamps, screen coordinates, visibility, refresh status, and resource usage. Review logs before sharing.
 

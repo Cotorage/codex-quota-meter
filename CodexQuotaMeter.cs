@@ -14,9 +14,9 @@ using System.Windows.Forms;
 
 [assembly: System.Reflection.AssemblyTitle("Codex Quota Meter")]
 [assembly: System.Reflection.AssemblyProduct("Codex Quota Meter")]
-[assembly: System.Reflection.AssemblyVersion("0.2.0.0")]
-[assembly: System.Reflection.AssemblyFileVersion("0.2.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersion("0.2.0")]
+[assembly: System.Reflection.AssemblyVersion("0.3.0.0")]
+[assembly: System.Reflection.AssemblyFileVersion("0.3.0.0")]
+[assembly: System.Reflection.AssemblyInformationalVersion("0.3.0-preview.1")]
 [assembly: System.Reflection.AssemblyCopyright("Copyright (C) 2026 Cotorage · GPL-3.0-only")]
 
 internal static class Program
@@ -119,13 +119,16 @@ internal sealed class MeterForm:LayeredForm
     readonly EventWaitHandle quit;
     readonly WaitHandle desktop;
     readonly MeterTheme theme;
+    readonly MeterLanguage language;
+    MeterText ui;
+    Action<MeterText> translateMenu;
     long nextThemeCheck;
     readonly bool fixture;
     readonly System.Windows.Forms.Timer clock=new System.Windows.Forms.Timer();
     readonly ToolTip tip=new ToolTip{InitialDelay=220,AutoPopDelay=12000,ReshowDelay=100};
     readonly ContextMenuStrip menu=new ContextMenuStrip();
-    readonly ToolStripMenuItem refresh=new ToolStripMenuItem("刷新额度");
-    readonly ToolStripMenuItem diagnostic=new ToolStripMenuItem("记录 30 分钟诊断日志");
+    readonly ToolStripMenuItem refresh;
+    readonly ToolStripLabel summary=new ToolStripLabel(){TextAlign=ContentAlignment.MiddleLeft,Visible=false};
     Rectangle anchor;
     int dpi=96;
     bool closing,loading,failed;
@@ -145,49 +148,65 @@ internal sealed class MeterForm:LayeredForm
         get { var p=base.CreateParams; p.ExStyle|=0x08000000; return p; } // no activate
     }
     internal MeterForm(bool fixture,EventWaitHandle quit,IPetPointer input=null,WaitHandle desktop=null,
-                       MeterTheme theme=null,MeterDisplay display=null,Func<QuotaSnapshot> readQuota=null)
+                       MeterTheme theme=null,MeterDisplay display=null,Func<QuotaSnapshot> readQuota=null,
+                       MeterLanguage language=null)
     {
         this.fixture=fixture; this.quit=quit; this.desktop=desktop;
-        Text="Codex 额度条";
+        this.language=language ?? (fixture?null:MeterLanguage.ForCurrentUser());
         this.theme=fixture?null:(theme ?? MeterTheme.ForCurrentUser());
         this.input=input;
         this.readQuota=readQuota;
         if(!fixture && readQuota==null) this.readQuota=QuotaReader.Read;
         this.display=display ?? (fixture?null:MeterDisplay.ForCurrentUser());
-        var summary=new ToolStripLabel(){TextAlign=ContentAlignment.MiddleLeft,Visible=false};
         var rule=new ToolStripSeparator(){Visible=false};
         menu.Items.Add(summary);
         menu.Items.Add(rule);
         menu.Opening+=(s,e)=>{
+            CheckLanguage();
             summary.Text=TipText();
             summary.Visible=rule.Visible=!Visible;
         };
+        refresh=Command(t=>t.Refresh);
         menu.Items.Add(refresh);
         refresh.Click+=(s,e)=>RefreshData();
         if(this.display!=null) {
-            var modes=new ToolStripMenuItem("显示模式");
-            AddMode(modes,"智能模式",DisplayMode.Smart);
-            AddMode(modes,"托盘模式",DisplayMode.Tray);
-            AddMode(modes,"桌宠模式",DisplayMode.Pet);
+            var modes=Command(t=>t.Display);
+            AddMode(modes,DisplayMode.Smart);
+            AddMode(modes,DisplayMode.Tray);
+            AddMode(modes,DisplayMode.Pet);
             menu.Items.Add(modes);
         }
         if(!fixture) {
-            var themes=new ToolStripMenuItem("主题");
-            AddTheme(themes,"跟随 Codex",ThemeMode.Codex);
-            AddTheme(themes,"跟随系统",ThemeMode.System);
-            AddTheme(themes,"始终浅色",ThemeMode.Light);
-            AddTheme(themes,"始终深色",ThemeMode.Dark);
+            var themes=Command(t=>t.Theme);
+            AddTheme(themes,ThemeMode.Codex);
+            AddTheme(themes,ThemeMode.System);
+            AddTheme(themes,ThemeMode.Light);
+            AddTheme(themes,ThemeMode.Dark);
             menu.Items.Add(themes);
+        }
+        if(this.language!=null) {
+            // Leave both language names readable even after an accidental switch.
+            var languages=new ToolStripMenuItem("语言 / Language");
+            AddLanguage(languages,Command(t=>t.FollowSystem),LanguageMode.System);
+            AddLanguage(languages,new ToolStripMenuItem("简体中文"),LanguageMode.Chinese);
+            AddLanguage(languages,new ToolStripMenuItem("English"),LanguageMode.English);
+            menu.Items.Add(languages);
+        }
+        if(!fixture) {
+            var diagnostic=Command(t=>t.Diagnostics(Program.Diagnostics));
             menu.Items.Add(diagnostic);
-            menu.Opening+=(s,e)=>{diagnostic.Text=Program.Diagnostics?"重新记录 30 分钟诊断日志":"记录 30 分钟诊断日志";};
+            menu.Opening+=(s,e)=>{diagnostic.Text=ui.Diagnostics(Program.Diagnostics);};
             diagnostic.Click+=(s,e)=>{
                 string file=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
                     "CodexQuotaMeter","Logs","live-"+DateTime.Now.ToString("yyyyMMdd-HHmmss")+".log");
                 bool ok=Program.StartLog(file);
-                Notify(ok?"已开始记录 30 分钟":"日志目录不可写");
+                Notify(ui.DiagnosticStatus(ok));
             };
         }
-        menu.Items.Add("退出额度条",null,(s,e)=>Finish());
+        var exit=Command(t=>t.Quit);
+        exit.Click+=(s,e)=>Finish();
+        menu.Items.Add(exit);
+        ApplyLanguage();
         ContextMenuStrip=menu;
         MouseClick+=(s,e)=>{if(e.Button==MouseButtons.Left)tip.Show(TipText(),this,0,-76,6000);};
         clock.Interval=500;clock.Tick+=(s,e)=>Tick();
@@ -199,14 +218,48 @@ internal sealed class MeterForm:LayeredForm
         clock.Start();
         ApplyMode();
     }
-    void AddMode(ToolStripMenuItem parent,string label,DisplayMode mode)
+    ToolStripMenuItem Command(Func<MeterText,string> label)
     {
-        var item=new ToolStripMenuItem(label){Checked=display.Mode==mode};
+        var item=new ToolStripMenuItem();
+        translateMenu+=t=>item.Text=label(t);
+        return item;
+    }
+    void AddLanguage(ToolStripMenuItem parent,ToolStripMenuItem item,LanguageMode mode)
+    {
+        item.Checked=language.Mode==mode;
+        item.Click+=(s,e)=>{
+            bool saved=language.Select(mode);
+            foreach(ToolStripMenuItem sibling in parent.DropDownItems) sibling.Checked=sibling==item;
+            ApplyLanguage();
+            if(!saved) Notify(ui.LanguageNotSaved);
+        };
+        parent.DropDownItems.Add(item);
+    }
+    void CheckLanguage()
+    {
+        if(language!=null && language.Refresh()) ApplyLanguage();
+    }
+    void ApplyLanguage()
+    {
+        var next=language!=null && language.English?MeterText.English:MeterText.Chinese;
+        if(ui==next) return;
+        ui=next;
+        Text=ui.AppName;
+        translateMenu(ui);
+        summary.Text=TipText();
+        // Reuse the current reading without restarting the tracker or the CLI.
+        if(tray!=null) tray.SetLanguage(ui);
+        if(Visible) {tip.Hide(this);PaintBar();}
+    }
+    void AddMode(ToolStripMenuItem parent,DisplayMode mode)
+    {
+        var item=Command(t=>t.DisplayName(mode));
+        item.Checked=display.Mode==mode;
         item.Click+=(s,e)=>{
             bool saved=display.Select(mode);
             foreach(ToolStripMenuItem sibling in parent.DropDownItems) sibling.Checked=sibling==item;
             if(clock.Enabled) ApplyMode();
-            if(!saved) Notify("已切换显示模式，本次选择未能保存");
+            if(!saved) Notify(ui.DisplayNotSaved);
         };
         parent.DropDownItems.Add(item);
     }
@@ -258,21 +311,22 @@ internal sealed class MeterForm:LayeredForm
         }
         base.Dispose(disposing);
     }
-    void AddTheme(ToolStripMenuItem parent,string label,ThemeMode mode)
+    void AddTheme(ToolStripMenuItem parent,ThemeMode mode)
     {
-        var item=new ToolStripMenuItem(label){Checked=theme.Mode==mode};
+        var item=Command(t=>t.ThemeName(mode));
+        item.Checked=theme.Mode==mode;
         item.Click+=(s,e)=>{
             bool saved=theme.Select(mode);
             foreach(ToolStripMenuItem sibling in parent.DropDownItems) sibling.Checked=sibling==item;
             if(UpdateTheme()) UpdateDisplay(true);
-            if(!saved) Notify("已切换主题，本次选择未能保存");
+            if(!saved) Notify(ui.ThemeNotSaved);
         };
         parent.DropDownItems.Add(item);
     }
     bool UpdateTheme()
     {
-        if(theme==null) return false;
         nextThemeCheck=elapsed.ElapsedMilliseconds+2000;
+        if(theme==null) return false;
         bool newDark=theme.IsDark();
         if(dark==newDark) return false;
         dark=newDark;
@@ -312,6 +366,7 @@ internal sealed class MeterForm:LayeredForm
         bool active=display==null ? hasPet : display.NeedsQuota(hasPet);
         if(!active) return;
         if(redraw || timing>=nextThemeCheck) {
+            if(timing>=nextThemeCheck) CheckLanguage();
             if(UpdateTheme()) redraw=true;
             if(wantTray && TrayVisible && tray.TaskbarChanged()) redraw=true;
         }
@@ -320,7 +375,7 @@ internal sealed class MeterForm:LayeredForm
         if(!expired && past) {expired=true; retry=now; redraw=true;}
         if(wantTray && (!TrayVisible || redraw)){
             if(!TrayVisible) Program.Log("tray show");
-            if(tray==null) tray=new TrayMeter(menu);
+            if(tray==null) tray=new TrayMeter(menu,ui);
             tray.Show(data,failed||expired,dark);
         } else if(hasPet && redraw) PaintBar();
         if(readQuota!=null && !loading && now>=retry) RefreshData();
@@ -393,20 +448,14 @@ internal sealed class MeterForm:LayeredForm
     }
     string TipText()
     {
-        if(data==null)return failed?"读取失败，右键可重试":"正在读取 Codex 额度…";
-        return (fixture?"模拟额度":(failed||expired?"上次读数 · ":"剩余额度 · ")+data.Updated.ToString("HH:mm"))+
-          Environment.NewLine+Detail("5 小时",data.ShortRemaining,data.ShortReset)+
-          Environment.NewLine+Detail("每周",data.WeekRemaining,data.WeekReset);
-    }
-    static string Detail(string label,int? value,DateTime? reset)
-    {
-        return label+"   "+(value.HasValue?value+"%"+(reset.HasValue?"   "+reset.Value.ToString("M/d HH:mm")+" 重置":""):"暂未返回");
+        return ui.Tooltip(data,failed||expired,fixture);
     }
     void PaintBar()
     {
         if(anchor.IsEmpty || closing)return;
-        tip.SetToolTip(this,TipText());
-        using(var bmp=DrawBar(data,dpi,dark,failed||expired)) Present(bmp,Position(bmp.Size));
+        AccessibleName=TipText();
+        tip.SetToolTip(this,AccessibleName);
+        using(var bmp=DrawBar(data,dpi,dark,failed||expired,ui)) Present(bmp,Position(bmp.Size));
     }
     // Keep the opaque toolbar face and its soft shadow inside one cached layer.
     // Moving the window still requires only SetWindowPos.
@@ -451,7 +500,7 @@ internal sealed class MeterForm:LayeredForm
             g.FillPath(brush,path);
         }
     }
-    internal static Bitmap DrawBar(QuotaSnapshot d,int dpi,bool dark,bool stale)
+    internal static Bitmap DrawBar(QuotaSnapshot d,int dpi,bool dark,bool stale,MeterText ui)
     {
         int? shortPct=d==null?null:d.ShortRemaining,weekPct=d==null?null:d.WeekRemaining;
         bool dual=shortPct.HasValue && weekPct.HasValue;
@@ -467,7 +516,7 @@ internal sealed class MeterForm:LayeredForm
             var text=dark?Color.FromArgb(244,247,252):Color.FromArgb(23,32,48);
             var sub=dark?Color.FromArgb(197,205,219):Color.FromArgb(71,83,101);
             if(!shortPct.HasValue && !weekPct.HasValue) {
-                Label(g,stale?"额度暂不可用":"额度读取中…",sub,"Microsoft YaHei UI",11*s,27*s,height/2f,false);
+                Label(g,ui.BarStatus(stale),sub,ui.Font,11*s,width/2f,height/2f,false,centered:true);
             }
             for(int i=0;i<2;i++){
                 int? value=i==0?shortPct:weekPct;
@@ -482,12 +531,12 @@ internal sealed class MeterForm:LayeredForm
                 float right=dual?x+44*s:width-12*s;
                 float cy=dual?14*s:height/2f;
                 bool compact=dual && v==100;
-                Label(g,i==0?"5h":dual?"周":"每周",sub,i==0?"Segoe UI Semibold":"Microsoft YaHei UI",
+                Label(g,i==0?"5h":ui.ShortWeek(dual),sub,i==0 || ui.IsEnglish?"Segoe UI Semibold":ui.Font,
                     (s==1 && !compact?12:11)*s,x,cy,false);
                 Label(g,v.ToString(CultureInfo.InvariantCulture),numeral,"Segoe UI Semibold",
                     (compact?12:14)*s,right-9*s,cy,true);
                 Label(g,"%",numeral,"Segoe UI",(compact?10:10.5f)*s,right,cy+1*s,true);
-                float bx=dual?x:(i==0?34:44)*s;
+                float bx=dual?x:(i==0?34:ui.IsEnglish?48:44)*s;
                 float bw=dual?44*s:right-bx-(v==100?42:v<10?27:35)*s;
                 Rail(g,bx,dual?28.5f*s:height/2f,bw,s,v,stale?sub:accent,dark);
             }

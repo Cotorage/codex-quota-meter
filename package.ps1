@@ -14,7 +14,8 @@ try {
     $path = Join-Path $dist $name
     # Deliberate allowlist. Never package the working directory or test output.
     $files = @('CodexQuotaMeter.exe','EnableAutoStart.cmd','DisableAutoStart.cmd','ExitMeter.cmd',
-               'FollowCodex.ps1','README.md','LICENSE','docs/README.en.md','docs/preview.png','docs/tray.png')
+               'FollowCodex.ps1','README.md','LICENSE','docs/README.en.md','docs/preview.png','docs/tray.png',
+               'docs/preview-en.png','docs/tray-en.png')
     $stream = [IO.File]::Open($path,[IO.FileMode]::Create,[IO.FileAccess]::Write)
     try {
         $zip = [IO.Compression.ZipArchive]::new($stream,[IO.Compression.ZipArchiveMode]::Create)

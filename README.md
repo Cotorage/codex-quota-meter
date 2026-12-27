@@ -1,6 +1,8 @@
 # Codex Quota Meter · Codex 额度条
 
-[下载 Windows x64 版 v0.2.0](https://github.com/Cotorage/codex-quota-meter/releases/tag/v0.2.0) · [English](docs/README.en.md) · [报告问题](https://github.com/Cotorage/codex-quota-meter/issues)
+[当前正式版 v0.2.0](https://github.com/Cotorage/codex-quota-meter/releases/tag/v0.2.0) · [English](docs/README.en.md) · [报告问题](https://github.com/Cotorage/codex-quota-meter/issues)
+
+> 本文介绍双语试用版 v0.3.0-preview.1。已发布的 v0.2.0 仅提供中文界面。
 
 在桌宠下方或 Windows 系统托盘查看 Codex 的 **5 小时和每周剩余额度**。不开桌宠也可以使用。
 
@@ -14,13 +16,17 @@
 
 ## 开始使用
 
-需要 Windows x64、.NET Framework 4.8、Codex 桌面端和已登录的 Codex CLI。界面为简体中文。
+需要 Windows x64、.NET Framework 4.8、Codex 桌面端和已登录的 Codex CLI。
 
-1. 在 [v0.2.0 发布页](https://github.com/Cotorage/codex-quota-meter/releases/tag/v0.2.0) 下载 `CodexQuotaMeter-v0.2.0-win-x64.zip` 和 `SHA256SUMS.txt`。程序未签名，可在 PowerShell 中运行 `Get-FileHash .\CodexQuotaMeter-v0.2.0-win-x64.zip`，与公布的 SHA-256 核对。
+1. 准备 `CodexQuotaMeter-v0.3.0-preview.1-win-x64.zip` 和 `SHA256SUMS.txt`。程序未签名，可在 PowerShell 中运行 `Get-FileHash .\CodexQuotaMeter-v0.3.0-preview.1-win-x64.zip` 核对 SHA-256。
 2. 将压缩包完整解压到一个固定目录，打开 Codex 桌面端。
 3. 双击 `CodexQuotaMeter.exe`。悬停在额度条或托盘图标上可查看余量和重置时间。
 
 **从旧版升级**时，先双击旧目录中的 `ExitMeter.cmd` 退出额度条，再将新版完整解压到原目录并重新启动。安装路径不变时，原有自动启动任务和主题设置会保留。
+
+## 界面语言
+
+默认跟随 Windows 显示语言。中文系统显示简体中文，其他系统显示英文。右键单击额度条或任一托盘数字，打开 **语言 / Language**，可选 **跟随系统**、**简体中文** 或 **English**。切换立即生效，重启后保留。语言和主题可以分别设置。
 
 ## 显示模式
 
@@ -54,7 +60,7 @@ Windows 可能分别排列这两个图标，或将其中一个收进任务栏右
 
 - 通过 Windows UI Automation 识别桌宠工具栏，读取光标位置与鼠标左键状态来跟随拖动。程序不截屏，不读取聊天正文，也不模拟输入。
 - 通过本机 `codex app-server --stdio` 调用 `account/rateLimits/read`。CLI 负责登录和额度请求。额度条不直接读写登录凭证，不向项目作者发送用量或诊断信息。
-- 主题跟随 Codex 时读取 `%CODEX_HOME%\config.toml`（默认 `%USERPROFILE%\.codex\config.toml`）中 `[desktop]` 的 `appearanceTheme`。主题和显示模式分别保存在 `%LOCALAPPDATA%\CodexQuotaMeter` 目录中的 `theme.txt` 和 `display.txt`。
+- 主题跟随 Codex 时读取 `%CODEX_HOME%\config.toml`（默认 `%USERPROFILE%\.codex\config.toml`）中 `[desktop]` 的 `appearanceTheme`。主题、显示模式和语言分别保存在 `%LOCALAPPDATA%\CodexQuotaMeter` 目录中的 `theme.txt`、`display.txt` 和 `language.txt`。
 - 默认关闭日志。右键可开启 30 分钟诊断，文件位于 `%LOCALAPPDATA%\CodexQuotaMeter\Logs`，含时间、进程号、屏幕坐标、显隐、刷新状态与资源占用。提交问题前请先检查并去除个人信息。
 
 ## 从源码构建

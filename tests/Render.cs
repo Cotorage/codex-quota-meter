@@ -22,16 +22,19 @@ static class RenderTest
         var weekly = new Sample(null, 88);
         var dual = new Sample(72, 46);
         var warning = new Sample(8, 17);
-        SaveSheet(@"tests\render.png", new[] { 96, 120, 144, 192 }, new[] {
-            weekly, dual, new Sample(100, 100), warning, new Sample(null, 0),
-            new Sample(72, 46, true), new Sample(null, null), new Sample(null, null, true),
-            new Sample(100, null)
-        });
-        SaveSheet(@"tests\frost-preview.png", new[] { 192 }, new[] { weekly, dual, warning });
-        CheckPanel();
+        foreach(var ui in new[]{MeterText.Chinese,MeterText.English}) {
+            var suffix=ui.IsEnglish?"-en.png":".png";
+            SaveSheet(@"tests\render"+suffix, new[] { 96, 120, 144, 192 }, new[] {
+                weekly, dual, new Sample(100, 100), warning, new Sample(null, 0),
+                new Sample(72, 46, true), new Sample(null, null), new Sample(null, null, true),
+                new Sample(100, null),new Sample(null, 100)
+            },ui);
+            SaveSheet(@"tests\frost-preview"+suffix, new[] { 192 }, new[] { weekly, dual, warning },ui);
+            CheckPanel(ui,suffix);
+        }
     }
 
-    private static void CheckPanel()
+    private static void CheckPanel(MeterText ui,string suffix)
     {
         var demo = new QuotaSnapshot {
             ShortRemaining=72, WeekRemaining=46, Updated=DateTime.Today.AddHours(18).AddMinutes(34),
@@ -43,7 +46,7 @@ static class RenderTest
                 bool dark=i==1;
                 using(var bg=new SolidBrush(dark?Color.FromArgb(48,51,54):Color.FromArgb(233,235,237)))
                 using(var strip=new SolidBrush(dark?Color.FromArgb(37,37,38):Color.FromArgb(246,246,246)))
-                using(var details=TrayDetails.Draw(demo,96,false,dark))
+                using(var details=TrayDetails.Draw(demo,96,false,dark,ui))
                 using(var a=TrayBadge.Draw(16,72,false,dark,false))
                 using(var b=TrayBadge.Draw(16,46,false,dark,true)) {
                     g.FillRectangle(bg,i*300,0,300,206);
@@ -53,13 +56,13 @@ static class RenderTest
                     g.DrawImageUnscaled(b,i*300+155,177);
                 }
             }
-            sheet.Save(@"tests\tray-pair.png", ImageFormat.Png);
+            sheet.Save(@"tests\tray-pair"+suffix, ImageFormat.Png);
         }
         var work=new Rectangle(-1920,0,1920,1040);
         foreach(int dpi in new[]{96,120,144,192})
         foreach(var sample in new[]{new Sample(100,100),new Sample(0,null),new Sample(null,46,true),
                                     new Sample(null,null,true),new Sample(null,null)})
-        using(var panel=TrayDetails.Draw(sample.Data,dpi,sample.Stale,false)) {
+        using(var panel=TrayDetails.Draw(sample.Data,dpi,sample.Stale,false,ui)) {
             if(panel.GetPixel(0,0).A!=0 || panel.GetPixel(panel.Width/2,panel.Height/2).A!=255)
                 throw new InvalidOperationException("Panel opacity mismatch");
             foreach(var point in new[]{new Point(-1910,5),new Point(-2,1070),new Point(-500,500)}) {
@@ -80,7 +83,7 @@ static class RenderTest
                 dpi, dark ? "dark" : "light", c.ToArgb()));
     }
 
-    private static void SaveSheet(string path, int[] dpis, Sample[] samples)
+    private static void SaveSheet(string path, int[] dpis, Sample[] samples,MeterText ui)
     {
         // Each half shows the same DPI sequence, first on light, then on dark.
         const int margin = 20, columnGap = 18, rowGap = 14;
@@ -94,7 +97,7 @@ static class RenderTest
             for (int row = 0; row < samples.Length; row++)
             {
                 var sample = samples[row];
-                var bar = MeterForm.DrawBar(sample.Data, dpis[col], theme == 1, sample.Stale);
+                var bar = MeterForm.DrawBar(sample.Data, dpis[col], theme == 1, sample.Stale,ui);
                 images[theme, col, row] = bar;
                 if (sample.Data != null && !sample.Data.ShortRemaining.HasValue && sample.Data.WeekRemaining == 88)
                     CheckNeutralSurface(bar, dpis[col], theme == 1);

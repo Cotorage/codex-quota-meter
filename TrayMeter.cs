@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 using System;
 using System.Drawing;
-using System.Globalization;
 using System.Windows.Forms;
 
 // A separate shell identifier for each window keeps the numbers legible at 16px.
@@ -10,6 +9,7 @@ internal sealed class TrayMeter : IDisposable
     internal readonly NotifyIcon ShortIcon=new NotifyIcon();
     internal readonly NotifyIcon WeekIcon=new NotifyIcon();
     readonly ContextMenuStrip menu;
+    MeterText ui;
     TrayDetails details;
     QuotaSnapshot snapshot;
     bool stale, panelDark, shellDark;
@@ -17,9 +17,10 @@ internal sealed class TrayMeter : IDisposable
     internal bool Visible {get {return ShortIcon.Visible || WeekIcon.Visible;}}
     internal bool DetailsVisible {get {return details!=null && details.Visible;}}
 
-    internal TrayMeter(ContextMenuStrip menu)
+    internal TrayMeter(ContextMenuStrip menu,MeterText ui)
     {
         this.menu=menu;
+        this.ui=ui;
         menu.Opening+=CloseDetails;
         ShortIcon.ContextMenuStrip=WeekIcon.ContextMenuStrip=menu;
         ShortIcon.MouseClick+=Clicked;
@@ -37,25 +38,15 @@ internal sealed class TrayMeter : IDisposable
     {
         if(!Visible) return;
         if(details==null) details=new TrayDetails();
-        details.Toggle(point,snapshot,stale,panelDark);
+        details.Toggle(point,snapshot,stale,panelDark,ui);
     }
 
-    static string Detail(string name,int? percent,DateTime? reset)
+    internal void SetLanguage(MeterText value)
     {
-        if(!percent.HasValue) return name+" 暂无数据";
-        return name+" "+percent.Value.ToString(CultureInfo.InvariantCulture)+"%"+
-            (reset.HasValue?"  "+reset.Value.ToString("M/d HH:mm",CultureInfo.InvariantCulture)+" 重置":"");
-    }
-
-    internal static string Hint(QuotaSnapshot data,bool stale,bool weekly=false)
-    {
-        // .NET Framework NotifyIcon.Text allows at most 63 UTF-16 characters.
-        if(data==null || (!data.ShortRemaining.HasValue && !data.WeekRemaining.HasValue))
-            return stale?"Codex 额度暂不可用，右键可重试":"Codex 额度读取中…";
-        string shortLine=Detail("5h",data.ShortRemaining,data.ShortReset);
-        string weekLine=Detail("每周",data.WeekRemaining,data.WeekReset);
-        string title="Codex "+(stale?"旧值 ":"剩余 ")+data.Updated.ToString("HH:mm",CultureInfo.InvariantCulture);
-        return (weekly?weekLine+"\n"+shortLine:shortLine+"\n"+weekLine)+"\n"+title;
+        ui=value;
+        if(ShortIcon.Visible) ShortIcon.Text=ui.TrayHint(snapshot,stale);
+        if(WeekIcon.Visible) WeekIcon.Text=ui.TrayHint(snapshot,stale,true);
+        if(DetailsVisible) details.UpdateReading(snapshot,stale,panelDark,ui);
     }
 
     // The transparent glyphs sit on Explorer, independent of the client's theme.
@@ -74,7 +65,7 @@ internal sealed class TrayMeter : IDisposable
     void SetReading(NotifyIcon icon,int? value,bool weekly)
     {
         var previous=icon.Icon;
-        icon.Text=Hint(snapshot,stale,weekly);
+        icon.Text=ui.TrayHint(snapshot,stale,weekly);
         icon.Icon=TrayBadge.Create(iconSize,value,stale,shellDark,weekly);
         icon.Visible=true;
         if(previous!=null) previous.Dispose();
@@ -90,11 +81,11 @@ internal sealed class TrayMeter : IDisposable
         else ShortIcon.Visible=false;
         if(week.HasValue) SetReading(WeekIcon,week,true);
         else WeekIcon.Visible=false;
-        if(DetailsVisible) details.UpdateReading(snapshot,stale,panelDark);
+        if(DetailsVisible) details.UpdateReading(snapshot,stale,panelDark,ui);
     }
     internal void Notify(string message)
     {
-        if(Visible) (ShortIcon.Visible?ShortIcon:WeekIcon).ShowBalloonTip(2500,"Codex 额度条",message,ToolTipIcon.Info);
+        if(Visible) (ShortIcon.Visible?ShortIcon:WeekIcon).ShowBalloonTip(2500,ui.AppName,message,ToolTipIcon.Info);
     }
     internal void Hide()
     {

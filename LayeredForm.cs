@@ -57,13 +57,13 @@ internal abstract class LayeredForm : Form
         using(var path=RoundBox(x,y,w,h,r))
         using(var brush=new SolidBrush(c))g.FillPath(brush,path);
     }
-    protected static void Label(Graphics g,string text,Color c,string family,float size,float x,float center,bool right,FontStyle style=FontStyle.Regular)
+    protected static void Label(Graphics g,string text,Color c,string family,float size,float x,float center,bool right,FontStyle style=FontStyle.Regular,bool centered=false)
     {
         using(var font=new Font(family,size,style,GraphicsUnit.Pixel))
         using(var ink=new SolidBrush(c))
         using(var format=new StringFormat(StringFormat.GenericTypographic)){
             format.FormatFlags|=StringFormatFlags.NoWrap | StringFormatFlags.NoClip;
-            format.Alignment=right?StringAlignment.Far:StringAlignment.Near;
+            format.Alignment=centered?StringAlignment.Center:right?StringAlignment.Far:StringAlignment.Near;
             format.LineAlignment=StringAlignment.Center;
             g.DrawString(text,font,ink,new PointF((float)Math.Round(x),(float)Math.Round(center)),format);
         }
