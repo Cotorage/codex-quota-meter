@@ -14,9 +14,9 @@ using System.Windows.Forms;
 
 [assembly: System.Reflection.AssemblyTitle("Codex Quota Meter")]
 [assembly: System.Reflection.AssemblyProduct("Codex Quota Meter")]
-[assembly: System.Reflection.AssemblyVersion("0.3.0.0")]
-[assembly: System.Reflection.AssemblyFileVersion("0.3.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersion("0.3.0")]
+[assembly: System.Reflection.AssemblyVersion("0.3.1.0")]
+[assembly: System.Reflection.AssemblyFileVersion("0.3.1.0")]
+[assembly: System.Reflection.AssemblyInformationalVersion("0.3.1-preview.1")]
 [assembly: System.Reflection.AssemblyCopyright("Copyright (C) 2026 Cotorage · GPL-3.0-only")]
 
 internal static class Program
@@ -132,7 +132,8 @@ internal sealed class MeterForm:LayeredForm
     Rectangle anchor;
     int dpi=96;
     bool closing,loading,failed;
-    DateTime retry=DateTime.MinValue;
+    const long RefreshIntervalMs=60000;
+    long nextReadMs;
     QuotaSnapshot data;
     bool dark;
     bool expired;
@@ -372,17 +373,18 @@ internal sealed class MeterForm:LayeredForm
         }
         var now=DateTime.Now;
         bool past=data!=null && (data.ShortReset<=now || data.WeekReset<=now);
-        if(!expired && past) {expired=true; retry=now; redraw=true;}
+        if(!expired && past) {expired=true; nextReadMs=timing; redraw=true;}
         if(wantTray && (!TrayVisible || redraw)){
             if(!TrayVisible) Program.Log("tray show");
             if(tray==null) tray=new TrayMeter(menu,ui);
             tray.Show(data,failed||expired,dark);
         } else if(hasPet && redraw) PaintBar();
-        if(readQuota!=null && !loading && now>=retry) RefreshData();
+        if(readQuota!=null && !loading && timing>=nextReadMs) RefreshData();
     }
     void RefreshData()
     {
         if(loading || readQuota==null || closing) return;
+        long startedMs=elapsed.ElapsedMilliseconds;
         loading=true;refresh.Enabled=false;
         ThreadPool.QueueUserWorkItem(delegate{
             QuotaSnapshot result=null;
@@ -396,7 +398,9 @@ internal sealed class MeterForm:LayeredForm
                 loading=false;refresh.Enabled=true;
                 failed=result==null;
                 if(result!=null) { data=result;expired=data.ShortReset<=DateTime.Now || data.WeekReset<=DateTime.Now; }
-                retry=DateTime.Now.AddMinutes(failed||expired?1:5);
+                // Keep successful reads one minute apart regardless of CLI latency.
+                // Give failed or stale replies a full minute before retrying.
+                nextReadMs=(failed||expired?elapsed.ElapsedMilliseconds:startedMs)+RefreshIntervalMs;
                 UpdateDisplay(true);
             });
         });

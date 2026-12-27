@@ -2,6 +2,8 @@
 
 [下载 Windows x64 版 v0.3.0](https://github.com/Cotorage/codex-quota-meter/releases/tag/v0.3.0) · [English](docs/README.en.md) · [报告问题](https://github.com/Cotorage/codex-quota-meter/issues)
 
+> 本地试用版 v0.3.1-preview.1 每分钟刷新一次。已发布的 v0.3.0 每 5 分钟刷新一次。
+
 在桌宠下方或 Windows 系统托盘查看 Codex 的 **5 小时和每周剩余额度**。不开桌宠也可以使用。
 
 默认使用**智能模式**。桌宠在时，额度条跟随桌宠。隐藏桌宠后，任务栏会显示两组数字。单击任一数字即可查看余量和重置时间。
@@ -40,7 +42,7 @@ Windows 可能分别排列这两个图标，或将其中一个收进任务栏右
 
 | 操作 | 效果 |
 | --- | --- |
-| 右键 → 刷新额度 | 立即查询。正常情况下每 5 分钟刷新。切换显示位置会沿用当前读数 |
+| 右键 → 刷新额度 | 立即查询。正常情况下每分钟刷新一次，失败后等待一分钟再试。切换显示位置会沿用当前读数 |
 | 右键 → 主题 | 默认跟随 Codex，也可跟随 Windows、始终浅色或始终深色。选择自动保存 |
 | 右键 → 退出额度条 | 单独退出。桌宠隐藏时可双击 `ExitMeter.cmd` |
 | 双击 `EnableAutoStart.cmd` | 可选。下次启动桌面端时，Windows 会在约 2 秒后启动额度条 |

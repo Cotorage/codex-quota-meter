@@ -85,6 +85,8 @@ internal static class TraySession
         int reads=0;
         Func<QuotaSnapshot> read=()=>{
             int n=Interlocked.Increment(ref reads);
+            if(n==1 || n==6) Thread.Sleep(120);
+            if(n==6) return null;
             if(n==3) return new QuotaSnapshot{WeekRemaining=88,Updated=DateTime.Now};
             if(n==4) return new QuotaSnapshot{ShortRemaining=37,Updated=DateTime.Now};
             return new QuotaSnapshot{ShortRemaining=72,WeekRemaining=n==2?15:46,Updated=DateTime.Now};
@@ -96,9 +98,15 @@ internal static class TraySession
                 var commands=bar.ContextMenuStrip.Items.OfType<ToolStripMenuItem>();
                 var modes=commands.Single(m=>m.Text=="显示模式").DropDownItems.OfType<ToolStripMenuItem>().ToArray();
                 Check(modes.Length==3 && modes[0].Checked,"Smart mode selected");
+                var elapsed=(Stopwatch)Field(bar,"elapsed");
+                long firstStart=elapsed.ElapsedMilliseconds;
                 bar.StartTracking();
+                long firstQueued=elapsed.ElapsedMilliseconds;
                 Pump(1550);
                 Check(!bar.Visible && bar.TrayVisible && reads==1,"Cold start with no pet");
+                long firstDue=(long)Field(bar,"nextReadMs");
+                Check(firstDue>=firstStart+60000 && firstDue<=firstQueued+60000,
+                    "First automatic refresh is due one minute from request start");
                 var tray=(TrayMeter)Field(bar,"tray");
                 var shortId=Identifier(tray.ShortIcon);
                 var weekId=Identifier(tray.WeekIcon);
@@ -127,8 +135,14 @@ internal static class TraySession
                     IconState(tray,shortId,weekId,true,true) && BothHints(tray,"72%","46%"),
                     "Changing language preserves smart mode, icons and cached reading");
                 var refresh=commands.Single(m=>m.Text=="刷新额度");
-                refresh.PerformClick(); Pump(350);
+                long manualStart=elapsed.ElapsedMilliseconds;
+                refresh.PerformClick();
+                long manualQueued=elapsed.ElapsedMilliseconds;
+                Pump(350);
                 Check(reads==2 && BothHints(tray,"72%","15%"),"Refresh updates both tooltips");
+                long manualDue=(long)Field(bar,"nextReadMs");
+                Check(manualDue>=manualStart+60000 && manualDue<=manualQueued+60000,
+                    "Manual refresh restarts the one-minute interval");
                 refresh.PerformClick(); Pump(350);
                 Check(reads==3 && IconState(tray,shortId,weekId,false,true) &&
                     tray.WeekIcon.Text.StartsWith("每周",StringComparison.Ordinal) && tray.WeekIcon.Text.Contains("88%"),
@@ -186,6 +200,13 @@ internal static class TraySession
                 weekId=Identifier(tray.WeekIcon);
                 Check(bar.TrayVisible && reads==5 && modes.Count(m=>m.Checked)==1 &&
                     IconState(tray,shortId,weekId,true,true) && BothHints(tray,"72%","46%"),"Reuse snapshot across modes");
+                long failureStart=elapsed.ElapsedMilliseconds;
+                refresh.PerformClick();
+                refresh.PerformClick();
+                Pump(500);
+                long retryDue=(long)Field(bar,"nextReadMs");
+                Check(reads==6 && retryDue>=failureStart+60100 && retryDue<=elapsed.ElapsedMilliseconds+60000 &&
+                    BothHints(tray,"72%","46%"),"No overlap, keep cached values and wait a full minute after a failure");
                 ClickIcon(tray.WeekIcon);
                 Check(tray.DetailsVisible,"Open details before host exit");
                 host.Set();

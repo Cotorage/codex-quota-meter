@@ -2,6 +2,8 @@
 
 [简体中文](../README.md) · [Download v0.3.0 for Windows x64](https://github.com/Cotorage/codex-quota-meter/releases/tag/v0.3.0)
 
+> The local v0.3.1-preview.1 build refreshes every minute. The published v0.3.0 release refreshes every five minutes.
+
 See how much Codex quota you have left under your desktop pet or in the Windows notification area. The meter exits when the desktop app’s main process ends.
 
 **Smart mode** follows your pet by default. Hide the pet and the remaining percentages appear in the taskbar. Click either number to see both balances and reset times.
@@ -51,7 +53,7 @@ For optional automatic startup, run `EnableAutoStart.cmd`. This creates a per-us
 
 The meter uses Windows UI Automation to locate the toolbar and samples cursor position and left-button state to follow drags. It doesn’t capture screenshots or read chat text.
 
-The bar and tray share a reading from `account/rateLimits/read` through `codex app-server --stdio`, normally refreshed every five minutes. The CLI handles authentication. The meter stores your preferences in `theme.txt`, `display.txt` and `language.txt` under `%LOCALAPPDATA%\CodexQuotaMeter`.
+The bar and tray share a reading from `account/rateLimits/read` through `codex app-server --stdio`. The meter refreshes once a minute and waits a full minute after a failed read before retrying. The CLI handles authentication. The meter stores your preferences in `theme.txt`, `display.txt` and `language.txt` under `%LOCALAPPDATA%\CodexQuotaMeter`.
 
 Optional 30-minute diagnostics under `%LOCALAPPDATA%\CodexQuotaMeter\Logs` include timestamps, screen coordinates, visibility, refresh status, and resource usage. Review logs before sharing.
 
